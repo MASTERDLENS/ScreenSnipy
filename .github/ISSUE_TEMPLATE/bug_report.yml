@@ -1,0 +1,52 @@
+name: Bug report
+description: Report reproducible unexpected behavior
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: Please check existing issues before submitting a new report.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Clearly describe the behavior you observed.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Provide the minimal steps required to reproduce the problem.
+      placeholder: |
+        1. Start MiniSnip
+        2. Press Alt + W
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MiniSnip version or commit
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional information
+      description: Add logs, screenshots, or any other useful details.

@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest a focused improvement for MiniSnip
+title: "[Feature] "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Need
+      description: What concrete problem would you like to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe your proposed solution and its expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Describe any alternative solutions you evaluated.
+  - type: textarea
+    id: impact
+    attributes:
+      label: Potential impact
+      description: Note any possible effects on the interface, performance, or compatibility.

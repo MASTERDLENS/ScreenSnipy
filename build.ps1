@@ -1,0 +1,34 @@
+$ErrorActionPreference = "Stop"
+
+$repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$framework = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
+$outputDirectory = Join-Path $repoRoot "build"
+$output = Join-Path $outputDirectory "mini_snip.exe"
+
+$references = @(
+    (Join-Path $framework "System.dll"),
+    (Join-Path $framework "System.Drawing.dll"),
+    (Join-Path $framework "System.Windows.Forms.dll")
+)
+
+$referenceArguments = $references | ForEach-Object { "/reference:$_" }
+$sourceFiles = Get-ChildItem -LiteralPath (Join-Path $repoRoot "src") -Filter "*.cs" |
+    Select-Object -ExpandProperty FullName
+
+New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
+Remove-Item -LiteralPath (Join-Path $outputDirectory "mini_snip.pdb") -Force -ErrorAction SilentlyContinue
+
+& (Join-Path $framework "csc.exe") `
+    /nologo `
+    /target:winexe `
+    /optimize+ `
+    "/win32manifest:$(Join-Path $repoRoot 'app.manifest')" `
+    "/out:$output" `
+    $referenceArguments `
+    $sourceFiles
+
+if ($LASTEXITCODE -ne 0) {
+    throw "MiniSnip build failed with exit code $LASTEXITCODE."
+}
+
+Write-Host "Built $output"
