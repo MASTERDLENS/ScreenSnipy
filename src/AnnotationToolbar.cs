@@ -1,0 +1,212 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace MiniSnip
+{
+    internal sealed class AnnotationToolbar : ToolStrip
+    {
+        private static readonly Color Background = Color.FromArgb(25, 37, 50);
+        private static readonly Color Foreground = Color.FromArgb(243, 248, 252);
+        private static readonly Color Border = Color.FromArgb(74, 99, 121);
+        private static readonly Color Highlight = Color.FromArgb(52, 77, 99);
+        private static readonly Color Red = Color.FromArgb(232, 43, 57);
+
+        private readonly ToolStripButton[] _toolButtons;
+        private readonly ToolStripButton[] _colorButtons;
+        private readonly ToolStripButton _undoButton;
+        private readonly Bitmap[] _icons;
+
+        internal event EventHandler UndoRequested;
+        internal event EventHandler SaveRequested;
+        internal event EventHandler CopyRequested;
+        internal event EventHandler CancelRequested;
+
+        internal AnnotationTool SelectedTool { get; private set; }
+        internal Color SelectedColor { get; private set; }
+
+        internal bool CanUndo
+        {
+            set { _undoButton.Enabled = value; }
+        }
+
+        internal AnnotationToolbar()
+        {
+            AccessibleName = "截图标注工具栏";
+            Dock = DockStyle.None;
+            GripStyle = ToolStripGripStyle.Hidden;
+            CanOverflow = false;
+            LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow;
+            AutoSize = true;
+            TabStop = true;
+            Padding = new Padding(5, 3, 5, 3);
+            BackColor = Background;
+            ForeColor = Foreground;
+            Font = SystemFonts.MessageBoxFont;
+            Renderer = new ToolStripProfessionalRenderer(new ToolbarColors());
+
+            _toolButtons = new[]
+            {
+                CreateButton("矩形", "绘制矩形"),
+                CreateButton("椭圆", "绘制圆形或椭圆"),
+                CreateButton("画笔", "用鼠标自由标记")
+            };
+            AnnotationTool[] tools = { AnnotationTool.Rectangle, AnnotationTool.Ellipse, AnnotationTool.Pen };
+            for (int i = 0; i < _toolButtons.Length; i++)
+            {
+                ToolStripButton button = _toolButtons[i];
+                AnnotationTool tool = tools[i];
+                button.Click += delegate { SelectTool(button, tool); };
+                Items.Add(button);
+            }
+            SelectTool(_toolButtons[0], AnnotationTool.Rectangle);
+            Items.Add(new ToolStripSeparator());
+
+            Color[] colors = { Color.Black, Red, Color.FromArgb(16, 151, 71), Color.FromArgb(31, 105, 234), Color.FromArgb(247, 202, 29) };
+            string[] names = { "黑色", "红色", "绿色", "蓝色", "黄色" };
+            _icons = new Bitmap[colors.Length + 1];
+            _colorButtons = new ToolStripButton[colors.Length];
+            for (int i = 0; i < colors.Length; i++)
+            {
+                Color color = colors[i];
+                ToolStripButton button = CreateButton(names[i], names[i]);
+                _icons[i] = CreateSwatch(color);
+                button.Image = _icons[i];
+                button.DisplayStyle = ToolStripItemDisplayStyle.Image;
+                button.Click += delegate { SelectColor(button, color); };
+                _colorButtons[i] = button;
+                Items.Add(button);
+            }
+            SelectColor(_colorButtons[1], Red);
+            Items.Add(new ToolStripSeparator());
+
+            _undoButton = CreateButton("撤销", "撤销最后一笔 (Ctrl+Z)");
+            _undoButton.Enabled = false;
+            _undoButton.Click += delegate { Raise(UndoRequested); };
+            Items.Add(_undoButton);
+
+            ToolStripButton copyButton = CreateButton("复制", "复制截图 (Ctrl+C)");
+            copyButton.Click += delegate { Raise(CopyRequested); };
+            Items.Add(copyButton);
+
+            ToolStripButton saveButton = CreateButton("保存", "选择文件夹并保存 PNG (Ctrl+S)");
+            _icons[colors.Length] = CreateSaveIcon();
+            saveButton.Image = _icons[colors.Length];
+            saveButton.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+            saveButton.Click += delegate { Raise(SaveRequested); };
+            Items.Add(saveButton);
+
+            ToolStripButton cancelButton = CreateButton("取消", "关闭截图 (Esc)");
+            cancelButton.Click += delegate { Raise(CancelRequested); };
+            Items.Add(cancelButton);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing && _icons != null)
+            {
+                foreach (Bitmap image in _icons)
+                {
+                    if (image != null)
+                    {
+                        image.Dispose();
+                    }
+                }
+            }
+        }
+
+        private static ToolStripButton CreateButton(string text, string tip)
+        {
+            return new ToolStripButton(text)
+            {
+                AccessibleName = text,
+                AutoToolTip = false,
+                ToolTipText = tip,
+                DisplayStyle = ToolStripItemDisplayStyle.Text,
+                ForeColor = Foreground,
+                Margin = new Padding(0),
+                Padding = new Padding(3, 2, 3, 2)
+            };
+        }
+
+        private void SelectTool(ToolStripButton selected, AnnotationTool tool)
+        {
+            SelectedTool = tool;
+            SetChecked(_toolButtons, selected);
+        }
+
+        private void SelectColor(ToolStripButton selected, Color color)
+        {
+            SelectedColor = color;
+            SetChecked(_colorButtons, selected);
+        }
+
+        private static void SetChecked(ToolStripButton[] buttons, ToolStripButton selected)
+        {
+            foreach (ToolStripButton button in buttons)
+            {
+                button.Checked = ReferenceEquals(button, selected);
+            }
+        }
+
+        private void Raise(EventHandler handler)
+        {
+            if (handler != null)
+            {
+                handler(this, EventArgs.Empty);
+            }
+        }
+
+        private static Bitmap CreateSwatch(Color color)
+        {
+            Bitmap bitmap = new Bitmap(16, 16);
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            using (Brush brush = new SolidBrush(color))
+            using (Pen pen = new Pen(Color.FromArgb(195, 208, 220)))
+            {
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                graphics.FillEllipse(brush, 2, 2, 12, 12);
+                graphics.DrawEllipse(pen, 2, 2, 12, 12);
+            }
+            return bitmap;
+        }
+
+        private static Bitmap CreateSaveIcon()
+        {
+            Bitmap bitmap = new Bitmap(16, 16);
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            using (Pen pen = new Pen(Color.FromArgb(145, 220, 255), 1.6f))
+            {
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                graphics.DrawLine(pen, 8, 2, 8, 10);
+                graphics.DrawLines(pen, new[] { new Point(5, 7), new Point(8, 10), new Point(11, 7) });
+                graphics.DrawLines(pen, new[] { new Point(2, 10), new Point(2, 13), new Point(14, 13), new Point(14, 10) });
+            }
+            return bitmap;
+        }
+
+        private sealed class ToolbarColors : ProfessionalColorTable
+        {
+            public ToolbarColors() { UseSystemColors = false; }
+            public override Color ToolStripGradientBegin { get { return Background; } }
+            public override Color ToolStripGradientMiddle { get { return Background; } }
+            public override Color ToolStripGradientEnd { get { return Background; } }
+            public override Color ToolStripBorder { get { return Border; } }
+            public override Color SeparatorDark { get { return Border; } }
+            public override Color SeparatorLight { get { return Border; } }
+            public override Color ButtonSelectedBorder { get { return Color.FromArgb(126, 200, 239); } }
+            public override Color ButtonSelectedGradientBegin { get { return Highlight; } }
+            public override Color ButtonSelectedGradientMiddle { get { return Highlight; } }
+            public override Color ButtonSelectedGradientEnd { get { return Highlight; } }
+            public override Color ButtonPressedGradientBegin { get { return Highlight; } }
+            public override Color ButtonPressedGradientMiddle { get { return Highlight; } }
+            public override Color ButtonPressedGradientEnd { get { return Highlight; } }
+            public override Color ButtonCheckedGradientBegin { get { return Highlight; } }
+            public override Color ButtonCheckedGradientMiddle { get { return Highlight; } }
+            public override Color ButtonCheckedGradientEnd { get { return Highlight; } }
+            public override Color ButtonCheckedHighlight { get { return Highlight; } }
+        }
+    }
+}

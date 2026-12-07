@@ -20,6 +20,7 @@ Remove-Item -LiteralPath (Join-Path $outputDirectory "mini_snip.pdb") -Force -Er
 
 & (Join-Path $framework "csc.exe") `
     /nologo `
+    /codepage:65001 `
     /target:winexe `
     /optimize+ `
     "/win32manifest:$(Join-Path $repoRoot 'app.manifest')" `

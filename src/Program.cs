@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -21,7 +22,21 @@ namespace MiniSnip
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
 
-                using (HotkeyWindow hotkeyWindow = new HotkeyWindow())
+                HotkeyWindow hotkeyWindow;
+                try
+                {
+                    hotkeyWindow = new HotkeyWindow();
+                }
+                catch (Win32Exception error)
+                {
+                    string message = error.NativeErrorCode == 1409
+                        ? "Alt + W 已被其他程序占用。释放这个快捷键后，再启动 MiniSnip。"
+                        : "无法注册 Alt + W。Windows 错误代码：" + error.NativeErrorCode;
+                    MessageBox.Show(message, "MiniSnip · 截图标注", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                using (hotkeyWindow)
                 {
                     Application.Run();
                 }

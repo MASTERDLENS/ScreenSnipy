@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -12,8 +13,8 @@ namespace MiniSnip
     {
         private const int DragThreshold = 4;
         private const string ToolbarTitle = "MiniSnip";
-        private const string ToolbarHint = "Drag a region  |  Click window";
-        private const string WindowLabel = "Click to copy";
+        private const string ToolbarHint = "拖动框选区域，或单击选中窗口";
+        private const string WindowLabel = "单击选中窗口";
 
         private readonly Rectangle _screenBounds;
         private readonly Bitmap _screenBitmap;
@@ -50,6 +51,9 @@ namespace MiniSnip
         private string _cachedSelectionLabel;
         private Rectangle _cachedSelectionLabelBounds;
         private bool _hasCachedSelectionLabel;
+        private Rectangle _lockedSelection;
+        private readonly AnnotationLayer _annotations = new AnnotationLayer();
+        private AnnotationToolbar _annotationToolbar;
 
         internal CaptureOverlayForm()
         {
@@ -72,6 +76,7 @@ namespace MiniSnip
             _panelBorderPen = new Pen(Color.FromArgb(105, 132, 150, 178), 1);
 
             FormBorderStyle = FormBorderStyle.None;
+            Text = "MiniSnip · 截图标注";
             StartPosition = FormStartPosition.Manual;
             Bounds = _screenBounds;
             TopMost = true;
@@ -110,8 +115,11 @@ namespace MiniSnip
                 return;
             }
 
-            bool hasSelection = _dragging && _hasDragged;
-            Rectangle selection = hasSelection ? GetSelectionRectangle() : Rectangle.Empty;
+            bool editing = !_lockedSelection.IsEmpty;
+            bool hasSelection = editing || (_dragging && _hasDragged);
+            Rectangle selection = editing
+                ? _lockedSelection
+                : hasSelection ? GetSelectionRectangle() : Rectangle.Empty;
             for (int index = 0; index < paintScans.Length; index++)
             {
                 Rectangle paintBounds = Rectangle.Intersect(
@@ -146,10 +154,14 @@ namespace MiniSnip
                     DrawBorder(graphics, _selectionBorderPen, selection);
                 }
 
-                Rectangle selectionLabelBounds = GetSelectionLabelBounds(
-                    selection,
-                    IsSquareSelectionActive());
-                if (Intersects(paintScans, selectionLabelBounds))
+                if (editing)
+                {
+                    GraphicsState state = graphics.Save();
+                    graphics.SetClip(selection, CombineMode.Intersect);
+                    _annotations.Draw(graphics);
+                    graphics.Restore(state);
+                }
+                else if (Intersects(paintScans, GetSelectionLabelBounds(selection, IsSquareSelectionActive())))
                 {
                     DrawSelectionLabel(graphics, selection);
                 }
@@ -169,7 +181,7 @@ namespace MiniSnip
                 }
             }
 
-            if (Intersects(paintScans, _hintBounds))
+            if (!editing && Intersects(paintScans, _hintBounds))
             {
                 DrawHint(graphics);
             }
@@ -183,6 +195,17 @@ namespace MiniSnip
                 return;
             }
 
+            if (!_lockedSelection.IsEmpty)
+            {
+                if (_lockedSelection.Contains(eventArgs.Location))
+                {
+                    _annotations.Begin(_annotationToolbar.SelectedTool, _annotationToolbar.SelectedColor, eventArgs.Location);
+                    Capture = true;
+                    Invalidate(_lockedSelection);
+                }
+                return;
+            }
+
             _dragStart = ClampToClient(eventArgs.Location);
             _dragCurrent = _dragStart;
             _dragging = true;
@@ -193,6 +216,16 @@ namespace MiniSnip
         protected override void OnMouseMove(MouseEventArgs eventArgs)
         {
             base.OnMouseMove(eventArgs);
+
+            if (!_lockedSelection.IsEmpty)
+            {
+                if (_annotations.IsDrawing)
+                {
+                    _annotations.Extend(ClampToSelection(eventArgs.Location));
+                    Invalidate(_lockedSelection);
+                }
+                return;
+            }
 
             if (_dragging)
             {
@@ -235,19 +268,38 @@ namespace MiniSnip
         protected override void OnMouseUp(MouseEventArgs eventArgs)
         {
             base.OnMouseUp(eventArgs);
-            if (eventArgs.Button != MouseButtons.Left || !_dragging)
+            if (eventArgs.Button != MouseButtons.Left)
+            {
+                return;
+            }
+
+            if (!_lockedSelection.IsEmpty)
+            {
+                if (_annotations.IsDrawing)
+                {
+                    _annotations.End(ClampToSelection(eventArgs.Location));
+                    Capture = false;
+                    _annotationToolbar.CanUndo = _annotations.CanUndo;
+                    Invalidate(_lockedSelection);
+                }
+                return;
+            }
+
+            if (!_dragging)
             {
                 return;
             }
 
             _dragCurrent = ClampToClient(eventArgs.Location);
+            _dragging = false;
 
             if (_hasDragged)
             {
                 Rectangle selection = GetSelectionRectangle();
                 if (selection.Width > 1 && selection.Height > 1)
                 {
-                    CopyClientRectangleToClipboard(selection);
+                    LockSelection(selection, eventArgs.Location);
+                    return;
                 }
 
                 Close();
@@ -259,10 +311,45 @@ namespace MiniSnip
                 _windows);
             if (_mouseDownWindow != null && AreSameWindow(_mouseDownWindow, clickedWindow))
             {
-                CopyScreenRectangleToClipboard(clickedWindow.Bounds);
+                LockSelection(ScreenToClient(clickedWindow.Bounds), eventArgs.Location);
+                return;
             }
 
             Close();
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs eventArgs)
+        {
+            base.OnMouseCaptureChanged(eventArgs);
+            if (!Capture && _annotations.IsDrawing)
+            {
+                _annotations.Cancel();
+                Invalidate(_lockedSelection);
+            }
+        }
+
+        protected override bool ProcessCmdKey(ref Message message, Keys keyData)
+        {
+            if (!_lockedSelection.IsEmpty)
+            {
+                switch (keyData)
+                {
+                    case Keys.Control | Keys.S:
+                        SaveScreenshot();
+                        return true;
+                    case Keys.Control | Keys.C:
+                    case Keys.Enter:
+                        CopyScreenshot();
+                        return true;
+                    case Keys.Control | Keys.Z:
+                        UndoAnnotation();
+                        return true;
+                    case Keys.Escape:
+                        Close();
+                        return true;
+                }
+            }
+            return base.ProcessCmdKey(ref message, keyData);
         }
 
         protected override void OnKeyDown(KeyEventArgs eventArgs)
@@ -338,32 +425,122 @@ namespace MiniSnip
             return SelectionGeometry.Normalize(_dragStart, current);
         }
 
-        private void CopyClientRectangleToClipboard(Rectangle clientBounds)
+        private void LockSelection(Rectangle selection, Point mousePosition)
         {
-            CopyScreenRectangleToClipboard(new Rectangle(
-                _screenBounds.Left + clientBounds.Left,
-                _screenBounds.Top + clientBounds.Top,
-                clientBounds.Width,
-                clientBounds.Height));
-        }
-
-        private void CopyScreenRectangleToClipboard(Rectangle screenBounds)
-        {
-            Rectangle clippedBounds = Rectangle.Intersect(screenBounds, _screenBounds);
-            if (clippedBounds.Width <= 1 || clippedBounds.Height <= 1)
+            _lockedSelection = Rectangle.Intersect(ClientRectangle, selection);
+            if (_lockedSelection.Width <= 1 || _lockedSelection.Height <= 1)
             {
+                Close();
                 return;
             }
+            _annotationToolbar = new AnnotationToolbar();
+            _annotationToolbar.CanUndo = false;
+            _annotationToolbar.UndoRequested += delegate { UndoAnnotation(); };
+            _annotationToolbar.SaveRequested += delegate { SaveScreenshot(); };
+            _annotationToolbar.CopyRequested += delegate { CopyScreenshot(); };
+            _annotationToolbar.CancelRequested += delegate { Close(); };
+            Controls.Add(_annotationToolbar);
 
-            Rectangle bitmapBounds = new Rectangle(
-                clippedBounds.Left - _screenBounds.Left,
-                clippedBounds.Top - _screenBounds.Top,
-                clippedBounds.Width,
-                clippedBounds.Height);
-
-            using (Bitmap selectedImage = _screenBitmap.Clone(bitmapBounds, _screenBitmap.PixelFormat))
+            Rectangle monitor = ScreenToClient(Screen.FromPoint(ClientToScreen(mousePosition)).Bounds);
+            Rectangle onMonitor = Rectangle.Intersect(monitor, _lockedSelection);
+            const int gap = 8;
+            Size toolbarSize = _annotationToolbar.GetPreferredSize(Size.Empty);
+            _annotationToolbar.Size = toolbarSize;
+            int left = Math.Max(monitor.Left, Math.Min(monitor.Right - toolbarSize.Width, onMonitor.Right - toolbarSize.Width));
+            int top = onMonitor.Bottom + gap;
+            if (top + toolbarSize.Height > monitor.Bottom)
             {
-                SetClipboardImageWithRetry(selectedImage);
+                top = onMonitor.Top - toolbarSize.Height - gap;
+            }
+            top = Math.Max(monitor.Top, top);
+            _annotationToolbar.Location = new Point(left, top);
+            _annotationToolbar.BringToFront();
+            Invalidate();
+        }
+
+        private Point ClampToSelection(Point point)
+        {
+            return new Point(
+                Math.Max(_lockedSelection.Left, Math.Min(_lockedSelection.Right - 1, point.X)),
+                Math.Max(_lockedSelection.Top, Math.Min(_lockedSelection.Bottom - 1, point.Y)));
+        }
+
+        private void UndoAnnotation()
+        {
+            _annotations.Undo();
+            _annotationToolbar.CanUndo = _annotations.CanUndo;
+            Invalidate(_lockedSelection);
+        }
+
+        internal static Bitmap RenderScreenshot(Bitmap screen, Rectangle selection, AnnotationLayer annotations)
+        {
+            Bitmap image = screen.Clone(selection, screen.PixelFormat);
+            try
+            {
+                using (Graphics graphics = Graphics.FromImage(image))
+                {
+                    graphics.TranslateTransform(-selection.Left, -selection.Top);
+                    annotations.Draw(graphics);
+                }
+                return image;
+            }
+            catch
+            {
+                image.Dispose();
+                throw;
+            }
+        }
+
+        private void CopyScreenshot()
+        {
+            _annotations.Cancel();
+            try
+            {
+                using (Bitmap image = RenderScreenshot(_screenBitmap, _lockedSelection, _annotations))
+                {
+                    SetClipboardImageWithRetry(image);
+                }
+                Close();
+            }
+            catch (ExternalException)
+            {
+                MessageBox.Show(this, "剪贴板暂时不可用，请再试一次。", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void SaveScreenshot()
+        {
+            _annotations.Cancel();
+            Invalidate(_lockedSelection);
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Title = "保存截图";
+                dialog.Filter = "PNG 图像 (*.png)|*.png";
+                dialog.DefaultExt = "png";
+                dialog.AddExtension = true;
+                dialog.RestoreDirectory = true;
+                dialog.FileName = DateTime.Now.ToString("'截图_'yyyyMMdd_HHmmss'.png'");
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                try
+                {
+                    using (Bitmap image = RenderScreenshot(_screenBitmap, _lockedSelection, _annotations))
+                    {
+                        image.Save(dialog.FileName, ImageFormat.Png);
+                    }
+                    Close();
+                }
+                catch (Exception error)
+                {
+                    if (!(error is ExternalException || error is IOException || error is UnauthorizedAccessException))
+                    {
+                        throw;
+                    }
+                    MessageBox.Show(this, "保存失败，请选择其他文件夹后重试。", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             }
         }
 

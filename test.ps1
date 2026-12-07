@@ -22,6 +22,7 @@ New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
 try {
     & (Join-Path $framework "csc.exe") `
         /nologo `
+        /codepage:65001 `
         /target:exe `
         /optimize+ `
         /main:MiniSnip.Tests.TestProgram `

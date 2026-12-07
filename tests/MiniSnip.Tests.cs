@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
+using System.Windows.Forms;
 
 namespace MiniSnip.Tests
 {
@@ -17,6 +21,8 @@ namespace MiniSnip.Tests
             Run("Topmost window wins", TestTopmostWindowPriority);
             Run("No window outside visible targets", TestNoWindowOutsideTargets);
             Run("Overlay constructs on current desktop", TestOverlayConstruction);
+            Run("Completing a selection keeps the annotation toolbar open", TestSelectionOpensEditor);
+            Run("PNG includes annotations inside the crop", TestAnnotationExport);
 
             if (_failures != 0)
             {
@@ -101,6 +107,73 @@ namespace MiniSnip.Tests
                 AssertTrue(overlay.ClientSize.Width > 0, "Expected an overlay width.");
                 AssertTrue(overlay.ClientSize.Height > 0, "Expected an overlay height.");
             }
+        }
+
+        private static void TestAnnotationExport()
+        {
+            using (Bitmap screen = new Bitmap(100, 80, PixelFormat.Format24bppRgb))
+            {
+                using (Graphics graphics = Graphics.FromImage(screen))
+                {
+                    graphics.Clear(Color.White);
+                }
+
+                AnnotationLayer annotations = new AnnotationLayer();
+                annotations.Begin(AnnotationTool.Rectangle, Color.Red, new Point(20, 25));
+                annotations.End(new Point(40, 40));
+                annotations.Begin(AnnotationTool.Ellipse, Color.Lime, new Point(45, 25));
+                annotations.End(new Point(65, 45));
+                annotations.Begin(AnnotationTool.Pen, Color.Blue, new Point(25, 50));
+                annotations.Extend(new Point(40, 52));
+                annotations.End(new Point(55, 52));
+                annotations.Begin(AnnotationTool.Pen, Color.Black, new Point(19, 60));
+                annotations.End(new Point(59, 60));
+                annotations.Undo();
+
+                using (Bitmap crop = CaptureOverlayForm.RenderScreenshot(screen, new Rectangle(15, 20, 60, 45), annotations))
+                using (MemoryStream file = new MemoryStream())
+                {
+                    crop.Save(file, ImageFormat.Png);
+                    file.Position = 0;
+                    using (Bitmap saved = new Bitmap(file))
+                    {
+                        AssertEqual(new Size(60, 45), saved.Size);
+                        AssertEqual(Color.Red.ToArgb(), saved.GetPixel(15, 5).ToArgb());
+                        AssertEqual(Color.Lime.ToArgb(), saved.GetPixel(40, 5).ToArgb());
+                        AssertEqual(Color.Blue.ToArgb(), saved.GetPixel(30, 32).ToArgb());
+                        AssertEqual(Color.White.ToArgb(), saved.GetPixel(8, 40).ToArgb());
+                    }
+                }
+            }
+        }
+
+        private static void TestSelectionOpensEditor()
+        {
+            using (CaptureOverlayForm overlay = new CaptureOverlayForm())
+            {
+                SendMouse(overlay, "OnMouseDown", new Point(25, 30));
+                SendMouse(overlay, "OnMouseMove", new Point(250, 180));
+                SendMouse(overlay, "OnMouseUp", new Point(250, 180));
+
+                AssertTrue(!overlay.IsDisposed, "Selecting a region should leave the overlay open.");
+                AnnotationToolbar toolbar = overlay.Controls[0] as AnnotationToolbar;
+                AssertTrue(toolbar != null, "The overlay should expose the annotation toolbar.");
+                AssertEqual(AnnotationTool.Rectangle, toolbar.SelectedTool);
+
+                string[] requiredButtons = { "矩形", "椭圆", "画笔", "黑色", "红色", "绿色", "蓝色", "黄色", "保存" };
+                HashSet<string> buttonNames = new HashSet<string>();
+                foreach (ToolStripItem item in toolbar.Items)
+                {
+                    buttonNames.Add(item.AccessibleName);
+                }
+                AssertTrue(buttonNames.IsSupersetOf(requiredButtons), "A requested toolbar control is missing.");
+            }
+        }
+
+        private static void SendMouse(CaptureOverlayForm overlay, string methodName, Point point)
+        {
+            MethodInfo mouseHandler = typeof(CaptureOverlayForm).GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+            mouseHandler.Invoke(overlay, new object[] { new MouseEventArgs(MouseButtons.Left, 1, point.X, point.Y, 0) });
         }
 
         private static void AssertTrue(bool condition, string message)
