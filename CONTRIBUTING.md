@@ -1,6 +1,6 @@
-# Contributing to MiniSnip
+# Contributing to MiniSnipy
 
-Thank you for taking the time to improve MiniSnip. The project values
+Thank you for taking the time to improve MiniSnipy. The project values
 predictable behavior, low resource usage, and changes that remain easy to
 audit.
 
@@ -13,11 +13,9 @@ audit.
 
 ## Local Environment
 
-MiniSnip builds on Windows with .NET Framework 4.x:
+MiniSnipy builds on Windows with .NET Framework 4.x. In your checkout:
 
 ```powershell
-git clone https://github.com/Mirochill/MiniSnip.git
-cd MiniSnip
 .\build.ps1
 .\test.ps1
 ```
@@ -26,7 +24,7 @@ cd MiniSnip
 
 - Preserve Windows 10 and Windows 11 compatibility.
 - Do not add telemetry or implicit network communication.
-- Keep screenshots local and clipboard-based.
+- Keep screenshot editing, clipboard operations, and exports local.
 - Avoid third-party dependencies when a Windows or .NET Framework API is
   sufficient.
 - Add or update tests when behavior changes.

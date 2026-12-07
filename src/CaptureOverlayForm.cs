@@ -12,7 +12,7 @@ namespace MiniSnip
     internal sealed class CaptureOverlayForm : Form
     {
         private const int DragThreshold = 4;
-        private const string ToolbarTitle = "MiniSnip";
+        private const string ToolbarTitle = "MiniSnipy";
         private const string ToolbarHint = "拖动框选区域，或单击选中窗口";
         private const string WindowLabel = "单击选中窗口";
 
@@ -76,7 +76,7 @@ namespace MiniSnip
             _panelBorderPen = new Pen(Color.FromArgb(105, 132, 150, 178), 1);
 
             FormBorderStyle = FormBorderStyle.None;
-            Text = "MiniSnip · 截图标注";
+            Text = "MiniSnipy · 截图标注";
             StartPosition = FormStartPosition.Manual;
             Bounds = _screenBounds;
             TopMost = true;

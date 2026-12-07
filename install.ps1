@@ -5,9 +5,9 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$installDirectory = Join-Path $env:LOCALAPPDATA "Programs\MiniSnip"
-$installedExecutable = Join-Path $installDirectory "mini_snip.exe"
-$builtExecutable = Join-Path $repoRoot "build\mini_snip.exe"
+$installDirectory = Join-Path $env:LOCALAPPDATA "Programs\MiniSnipy"
+$installedExecutable = Join-Path $installDirectory "MiniSnipy.exe"
+$builtExecutable = Join-Path $repoRoot "build\MiniSnipy.exe"
 
 & (Join-Path $repoRoot "build.ps1")
 if (-not $SkipVerification) {
@@ -16,7 +16,8 @@ if (-not $SkipVerification) {
 
 New-Item -ItemType Directory -Force -Path $installDirectory | Out-Null
 
-Get-Process -Name "mini_snip" -ErrorAction SilentlyContinue |
+Get-Process -Name "MiniSnipy" -ErrorAction SilentlyContinue |
+    Where-Object Path -eq $installedExecutable |
     Stop-Process -Force
 Start-Sleep -Milliseconds 250
 

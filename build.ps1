@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $framework = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
 $outputDirectory = Join-Path $repoRoot "build"
-$output = Join-Path $outputDirectory "mini_snip.exe"
+$output = Join-Path $outputDirectory "MiniSnipy.exe"
 
 $references = @(
     (Join-Path $framework "System.dll"),
@@ -16,20 +16,21 @@ $sourceFiles = Get-ChildItem -LiteralPath (Join-Path $repoRoot "src") -Filter "*
     Select-Object -ExpandProperty FullName
 
 New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
-Remove-Item -LiteralPath (Join-Path $outputDirectory "mini_snip.pdb") -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $outputDirectory "MiniSnipy.pdb") -Force -ErrorAction SilentlyContinue
 
 & (Join-Path $framework "csc.exe") `
     /nologo `
     /codepage:65001 `
     /target:winexe `
     /optimize+ `
+    "/resource:$(Join-Path $repoRoot 'LICENSE'),MiniSnipy.LICENSE" `
     "/win32manifest:$(Join-Path $repoRoot 'app.manifest')" `
     "/out:$output" `
     $referenceArguments `
     $sourceFiles
 
 if ($LASTEXITCODE -ne 0) {
-    throw "MiniSnip build failed with exit code $LASTEXITCODE."
+    throw "MiniSnipy build failed with exit code $LASTEXITCODE."
 }
 
 Write-Host "Built $output"

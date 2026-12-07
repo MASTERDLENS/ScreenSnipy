@@ -1,11 +1,18 @@
 # Changelog
 
-Notable MiniSnip changes are documented in this file.
+Notable MiniSnipy changes and the upstream release history are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - 2026-05-30
+## 1.1.0
+
+- Keep the selected area open for editing after capture.
+- Annotate with rectangles, ellipses, or a freehand pen in five colors.
+- Undo a mark, copy the annotated image, or choose a destination for PNG export.
+- Report a shortcut conflict instead of silently exiting.
+
+## [1.0.0] - 2026-05-30 (upstream MiniSnip)
 
 ### Added
 
