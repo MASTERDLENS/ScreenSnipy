@@ -8,6 +8,10 @@ namespace MiniSnip
     {
         private TextBox _textEditor;
         private Font _textEditorFont;
+        private Label _textMoveGrip;
+        private Point _textDragOrigin;
+        private Point _textDragLocation;
+        private const int TextMoveGripHeight = 18;
 
         private bool HasTextEditor
         {
@@ -42,7 +46,9 @@ namespace MiniSnip
             int minWidth = Math.Min(120, _lockedSelection.Width);
             int lineHeight = _textEditorFont.Height + 6;
             int x = Math.Min(location.X, _lockedSelection.Right - minWidth);
-            int y = Math.Min(location.Y, _lockedSelection.Bottom - Math.Min(lineHeight, _lockedSelection.Height));
+            int gripHeight = _lockedSelection.Height >= lineHeight + TextMoveGripHeight ? TextMoveGripHeight : 0;
+            int y = Math.Max(_lockedSelection.Top + gripHeight,
+                Math.Min(location.Y, _lockedSelection.Bottom - Math.Min(lineHeight, _lockedSelection.Height)));
             int width = Math.Min(320, _lockedSelection.Right - x);
             int height = Math.Min(lineHeight * 3, _lockedSelection.Bottom - y);
             _textEditor.Bounds = new Rectangle(x, y, width, height);
@@ -51,9 +57,50 @@ namespace MiniSnip
 
             Controls.Add(_textEditor);
             _textEditor.BringToFront();
+            if (gripHeight > 0) { AddTextMoveGrip(); }
             _annotationToolbar.BringToFront();
             _textEditor.Focus();
             _annotationToolbar.CanFormatText = true;
+        }
+
+        private void AddTextMoveGrip()
+        {
+            _textMoveGrip = new Label
+            {
+                Text = UiText.Choose("拖动文本框", "Drag text box"),
+                TextAlign = ContentAlignment.MiddleCenter,
+                BackColor = Color.FromArgb(52, 77, 99),
+                ForeColor = Color.White,
+                Cursor = Cursors.SizeAll,
+                Bounds = new Rectangle(_textEditor.Left, _textEditor.Top - TextMoveGripHeight,
+                    _textEditor.Width, TextMoveGripHeight)
+            };
+            _textMoveGrip.MouseDown += delegate(object sender, MouseEventArgs args)
+            {
+                if (args.Button != MouseButtons.Left) { return; }
+                _textDragOrigin = _textMoveGrip.PointToScreen(args.Location);
+                _textDragLocation = _textEditor.Location;
+                _textMoveGrip.Capture = true;
+            };
+            _textMoveGrip.MouseMove += delegate(object sender, MouseEventArgs args)
+            {
+                if (!_textMoveGrip.Capture || args.Button != MouseButtons.Left) { return; }
+                Point pointer = _textMoveGrip.PointToScreen(args.Location);
+                int x = Math.Max(_lockedSelection.Left, Math.Min(_lockedSelection.Right - _textEditor.Width,
+                    _textDragLocation.X + pointer.X - _textDragOrigin.X));
+                int y = Math.Max(_lockedSelection.Top + TextMoveGripHeight,
+                    Math.Min(_lockedSelection.Bottom - _textEditor.Height, _textDragLocation.Y + pointer.Y - _textDragOrigin.Y));
+                _textEditor.Location = new Point(x, y);
+                _textMoveGrip.Location = new Point(x, y - TextMoveGripHeight);
+            };
+            _textMoveGrip.MouseUp += delegate(object sender, MouseEventArgs args)
+            {
+                if (args.Button != MouseButtons.Left) { return; }
+                _textMoveGrip.Capture = false;
+                _textEditor.Focus();
+            };
+            Controls.Add(_textMoveGrip);
+            _textMoveGrip.BringToFront();
         }
 
         private static Color TextEditorBackground(Color color)
@@ -166,6 +213,12 @@ namespace MiniSnip
 
             _textEditor = null;
             Rectangle bounds = editor.Bounds;
+            if (_textMoveGrip != null)
+            {
+                bounds = Rectangle.Union(bounds, _textMoveGrip.Bounds);
+                _textMoveGrip.Dispose();
+                _textMoveGrip = null;
+            }
             editor.Dispose();
             _textEditorFont.Dispose();
             _textEditorFont = null;
