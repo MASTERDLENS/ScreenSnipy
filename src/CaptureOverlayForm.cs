@@ -29,6 +29,7 @@ namespace MiniSnip
         private readonly SolidBrush _shortcutBrush;
         private readonly SolidBrush _selectionLabelBrush;
         private readonly Pen _selectionBorderPen;
+        private static readonly Cursor RotationCursor = CreateRotationCursor();
         private readonly Pen _windowBorderPen;
         private readonly Pen _panelBorderPen;
         private readonly Rectangle _hintBounds;
@@ -196,6 +197,7 @@ namespace MiniSnip
                     GraphicsState state = graphics.Save();
                     graphics.SetClip(selection, CombineMode.Intersect);
                     _annotations.Draw(graphics);
+                    _annotations.DrawSelection(graphics, selection);
                     graphics.Restore(state);
                 }
                 else if (Intersects(paintScans, GetSelectionLabelBounds(selection, IsSquareSelectionActive())))
@@ -248,6 +250,11 @@ namespace MiniSnip
                     _annotations.CommitCurve(eventArgs.Location);
                     UpdateAnnotationUi();
                 }
+                else if (_annotations.TryBeginRotate(eventArgs.Location, _lockedSelection))
+                {
+                    Capture = true;
+                    Cursor = RotationCursor;
+                }
                 else if (_annotations.TryBeginMove(eventArgs.Location))
                 {
                     Capture = true;
@@ -259,7 +266,7 @@ namespace MiniSnip
                 }
                 else
                 {
-                    _annotations.Begin(_annotationToolbar.SelectedTool, _annotationToolbar.SelectedColor, eventArgs.Location);
+                    _annotations.Begin(_annotationToolbar.SelectedTool, _annotationToolbar.SelectedColor, eventArgs.Location, _annotationToolbar.StrokeWidth);
                     Capture = true;
                     Invalidate(_lockedSelection);
                 }
@@ -281,7 +288,7 @@ namespace MiniSnip
             {
                 if (_annotations.IsMoving)
                 {
-                    _annotations.MoveTo(ClampToSelection(eventArgs.Location));
+                    _annotations.MoveTo(_annotations.IsRotating ? eventArgs.Location : ClampToSelection(eventArgs.Location));
                     Invalidate(_lockedSelection);
                 }
                 else if (_annotations.IsDrawing)
@@ -293,6 +300,10 @@ namespace MiniSnip
                 {
                     _annotations.SetCurveBend(ClampToSelection(eventArgs.Location));
                     Invalidate(_lockedSelection);
+                }
+                else
+                {
+                    UpdateAnnotationCursor(eventArgs.Location);
                 }
                 return;
             }
@@ -347,7 +358,7 @@ namespace MiniSnip
             {
                 if (_annotations.IsMoving)
                 {
-                    _annotations.EndMove(ClampToSelection(eventArgs.Location));
+                    _annotations.EndMove(_annotations.IsRotating ? eventArgs.Location : ClampToSelection(eventArgs.Location));
                     Capture = false;
                     UpdateAnnotationUi();
                 }
@@ -533,6 +544,11 @@ namespace MiniSnip
                 UpdateAnnotationUi();
             };
             _annotationToolbar.UndoRequested += delegate { UndoAnnotation(); };
+            _annotationToolbar.StrokeWidthChanged += delegate
+            {
+                _annotations.SetSelectedWidth(_annotationToolbar.StrokeWidth);
+                UpdateAnnotationUi();
+            };
             _annotationToolbar.SaveRequested += delegate { SaveScreenshot(); };
             _annotationToolbar.CopyRequested += delegate { CopyScreenshot(); };
             _annotationToolbar.ExtractRequested += OnExtractRequested;
@@ -604,9 +620,70 @@ namespace MiniSnip
             }
         }
 
+        private static Cursor CreateRotationCursor()
+        {
+            const int size = 32;
+            const int maskLength = size * 4;
+            using (var bitmap = new Bitmap(size, size))
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            using (var stream = new MemoryStream())
+            using (var writer = new BinaryWriter(stream))
+            {
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                Point[] tip = { new Point(25, 5), new Point(25, 13), new Point(17, 13) };
+                using (var outline = new Pen(Color.Black, 5f))
+                using (var fill = new Pen(Color.White, 2.5f))
+                {
+                    outline.LineJoin = LineJoin.Round;
+                    fill.LineJoin = LineJoin.Round;
+                    graphics.DrawArc(outline, 7, 7, 18, 18, -30, 310);
+                    graphics.DrawLines(outline, tip);
+                    graphics.DrawArc(fill, 7, 7, 18, 18, -30, 310);
+                    graphics.DrawLines(fill, tip);
+                }
+                graphics.Flush();
+
+                // CUR header and 32-bit DIB, followed by its transparency mask.
+                writer.Write((short)0); writer.Write((short)2); writer.Write((short)1);
+                writer.Write((byte)size); writer.Write((byte)size); writer.Write((short)0);
+                writer.Write((short)16); writer.Write((short)16);
+                writer.Write(40 + size * size * 4 + maskLength); writer.Write(22);
+                writer.Write(40); writer.Write(size); writer.Write(size * 2);
+                writer.Write((short)1); writer.Write((short)32);
+                for (int field = 0; field < 6; field++) { writer.Write(0); }
+                for (int y = size - 1; y >= 0; y--)
+                {
+                    for (int x = 0; x < size; x++) { writer.Write(bitmap.GetPixel(x, y).ToArgb()); }
+                }
+                for (int y = size - 1; y >= 0; y--)
+                {
+                    for (int start = 0; start < size; start += 8)
+                    {
+                        int mask = 0;
+                        for (int bit = 0; bit < 8; bit++)
+                        {
+                            if (bitmap.GetPixel(start + bit, y).A == 0) { mask |= 128 >> bit; }
+                        }
+                        writer.Write((byte)mask);
+                    }
+                }
+                writer.Flush();
+                stream.Position = 0;
+                try { return new Cursor(stream); }
+                catch (ArgumentException) { return Cursors.Hand; }
+            }
+        }
+
+        private void UpdateAnnotationCursor(Point point)
+        {
+            Cursor = _annotations.CanRotateAt(point, _lockedSelection) ? RotationCursor
+                : _lockedSelection.Contains(point) && _annotations.CanMoveAt(point) ? Cursors.SizeAll
+                : _annotationToolbar.SelectedTool == AnnotationTool.Text ? Cursors.IBeam : Cursors.Cross;
+        }
+
         private void UpdateAnnotationUi()
         {
-            Cursor = _annotationToolbar.SelectedTool == AnnotationTool.Text ? Cursors.IBeam : Cursors.Cross;
+            UpdateAnnotationCursor(PointToClient(System.Windows.Forms.Cursor.Position));
             _annotationToolbar.CanUndo = _annotations.CanUndo || _annotations.HasPendingCurve;
             Invalidate(_lockedSelection);
 

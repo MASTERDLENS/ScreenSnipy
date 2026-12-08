@@ -21,6 +21,10 @@ namespace MiniSnip
         private readonly List<Mark> _marks = new List<Mark>();
         private readonly Stack<Action> _undo = new Stack<Action>();
         private Mark _movingMark;
+        private Mark _selected;
+        private bool _rotating;
+        private float _originalAngle;
+        private double _startAngle;
         private Point _grabPoint;
         private Point _originalOffset;
         private Stroke _activeStroke;
@@ -46,11 +50,11 @@ namespace MiniSnip
             get { return _movingMark != null; }
         }
 
-        internal bool TryBeginMove(Point point)
+        private Mark HitTest(Point point)
         {
             if (_marks.Count == 0)
             {
-                return false;
+                return null;
             }
 
             // Hit-test the same painted pixels used for export, including arrowheads and text.
@@ -64,6 +68,9 @@ namespace MiniSnip
                 for (int index = _marks.Count - 1; index >= 0; index--)
                 {
                     Mark mark = _marks[index];
+                    RectangleF bounds = mark.DisplayBounds;
+                    bounds.Inflate(radius, radius);
+                    if (!bounds.Contains(point)) { continue; }
                     graphics.Clear(Color.Transparent);
                     mark.Draw(graphics);
                     for (int y = 0; y < size; y++)
@@ -74,20 +81,114 @@ namespace MiniSnip
                             int dy = y - radius;
                             if (dx * dx + dy * dy <= radius * radius && sample.GetPixel(x, y).A > 32)
                             {
-                                _movingMark = mark;
-                                _grabPoint = point;
-                                _originalOffset = mark.Offset;
-                                return true;
+                                return mark;
                             }
                         }
                     }
                 }
             }
-            return false;
+            return null;
+        }
+
+        internal bool CanMoveAt(Point point)
+        {
+            return HitTest(point) != null;
+        }
+
+        internal bool TryBeginMove(Point point)
+        {
+            _selected = HitTest(point);
+            if (_selected == null) { return false; }
+            _movingMark = _selected;
+            _grabPoint = point;
+            _originalOffset = _selected.Offset;
+            _originalAngle = _selected.Angle;
+            return true;
+        }
+
+        internal bool IsRotating { get { return _rotating; } }
+
+        private PointF RotationHandle(Rectangle selection)
+        {
+            RectangleF bounds = _selected.DisplayBounds;
+            float x = Math.Max(selection.Left + 9, Math.Min(selection.Right - 9, _selected.Center.X));
+            float y = bounds.Top - 22;
+            if (y < selection.Top + 9) { y = bounds.Bottom + 22; }
+            if (y > selection.Bottom - 9)
+            {
+                y = selection.Top + 9;
+                x = _selected.Center.X <= selection.Left + selection.Width / 2
+                    ? selection.Right - 9 : selection.Left + 9;
+            }
+            return new PointF(x, Math.Max(selection.Top + 9, Math.Min(selection.Bottom - 9, y)));
+        }
+
+        internal bool CanRotateAt(Point point, Rectangle selection)
+        {
+            if (_selected == null || selection.Width < 22 || selection.Height < 22) { return false; }
+            PointF handle = RotationHandle(selection);
+            float dx = point.X - handle.X;
+            float dy = point.Y - handle.Y;
+            return dx * dx + dy * dy <= 100;
+        }
+
+        internal bool TryBeginRotate(Point point, Rectangle selection)
+        {
+            if (!CanRotateAt(point, selection)) { return false; }
+            _movingMark = _selected;
+            _rotating = true;
+            _originalOffset = _selected.Offset;
+            _originalAngle = _selected.Angle;
+            _startAngle = PointerAngle(point, _selected.Center);
+            return true;
+        }
+
+        private static double PointerAngle(Point point, PointF center)
+        {
+            return Math.Atan2(point.Y - center.Y, point.X - center.X);
+        }
+
+        internal void DrawSelection(Graphics graphics, Rectangle selection)
+        {
+            if (_selected == null || selection.Width < 22 || selection.Height < 22) { return; }
+            PointF handle = RotationHandle(selection);
+            RectangleF bounds = _selected.DisplayBounds;
+            PointF attachment = new PointF(Math.Max(bounds.Left, Math.Min(bounds.Right, handle.X)),
+                Math.Max(bounds.Top, Math.Min(bounds.Bottom, handle.Y)));
+            using (var guide = new Pen(Color.DeepSkyBlue))
+            using (var ink = new Pen(Color.FromArgb(26, 63, 94), 1.5f))
+            {
+                guide.DashStyle = DashStyle.Dot;
+                graphics.DrawRectangle(guide, bounds.X, bounds.Y, bounds.Width, bounds.Height);
+                graphics.DrawLine(guide, attachment, handle);
+                graphics.FillEllipse(Brushes.White, handle.X - 9, handle.Y - 9, 18, 18);
+                graphics.DrawEllipse(ink, handle.X - 9, handle.Y - 9, 18, 18);
+                graphics.DrawArc(ink, handle.X - 4, handle.Y - 4, 8, 8, 45, 275);
+                graphics.DrawLines(ink, new[] { new PointF(handle.X + 1, handle.Y - 5),
+                    new PointF(handle.X + 4, handle.Y - 3), new PointF(handle.X + 4, handle.Y - 6) });
+            }
+        }
+
+        internal void SetSelectedWidth(float width)
+        {
+            Stroke stroke = _selected == null ? null : _selected.Stroke;
+            if (stroke == null || stroke.Width == width) { return; }
+            float previous = stroke.Width;
+            stroke.Width = width;
+            _undo.Push(delegate { stroke.Width = previous; });
         }
 
         internal void MoveTo(Point point)
         {
+            if (_rotating)
+            {
+                PointF center = _movingMark.Center;
+                if (Math.Abs(point.X - center.X) + Math.Abs(point.Y - center.Y) >= 2)
+                {
+                    _movingMark.Angle = (float)((_originalAngle + (PointerAngle(point, center) - _startAngle) * 180 / Math.PI) % 360);
+                }
+                return;
+            }
             _movingMark.Offset = new Point(_originalOffset.X + point.X - _grabPoint.X,
                 _originalOffset.Y + point.Y - _grabPoint.Y);
         }
@@ -97,17 +198,21 @@ namespace MiniSnip
             MoveTo(point);
             Mark mark = _movingMark;
             Point previous = _originalOffset;
-            if (mark.Offset != previous)
+            float previousAngle = _originalAngle;
+            if (mark.Offset != previous || mark.Angle != previousAngle)
             {
-                _undo.Push(delegate { mark.Offset = previous; });
+                _undo.Push(delegate { mark.Offset = previous; mark.Angle = previousAngle; });
             }
+            _rotating = false;
             _movingMark = null;
         }
 
-        private void AddMark(Action<Graphics> draw)
+        private void AddMark(Action<Graphics> draw, RectangleF bounds, Stroke stroke = null)
         {
-            _marks.Add(new Mark(draw));
-            _undo.Push(delegate { _marks.RemoveAt(_marks.Count - 1); });
+            var mark = new Mark(draw, bounds, stroke);
+            _marks.Add(mark);
+            _selected = mark;
+            _undo.Push(delegate { _marks.Remove(mark); if (_selected == mark) { _selected = null; } });
         }
 
         internal static Font CreateTextFont()
@@ -115,10 +220,11 @@ namespace MiniSnip
             return new Font(SystemFonts.MessageBoxFont.FontFamily, 19f, FontStyle.Regular, GraphicsUnit.Pixel);
         }
 
-        internal void Begin(AnnotationTool tool, Color color, Point start)
+        internal void Begin(AnnotationTool tool, Color color, Point start, float width = 3f)
         {
+            _selected = null;
             _pendingCurve = null;
-            _activeStroke = tool == AnnotationTool.Text ? null : new Stroke(tool, color, start);
+            _activeStroke = tool == AnnotationTool.Text ? null : new Stroke(tool, color, start, width);
         }
 
         internal void Extend(Point current)
@@ -145,7 +251,7 @@ namespace MiniSnip
                 }
                 else
                 {
-                    AddMark(_activeStroke.Draw);
+                    AddMark(_activeStroke.Draw, _activeStroke.Bounds, _activeStroke);
                 }
             }
 
@@ -165,7 +271,7 @@ namespace MiniSnip
             if (_pendingCurve != null)
             {
                 _pendingCurve.Bend = point;
-                AddMark(_pendingCurve.Draw);
+                AddMark(_pendingCurve.Draw, _pendingCurve.Bounds, _pendingCurve);
                 _pendingCurve = null;
             }
         }
@@ -184,7 +290,7 @@ namespace MiniSnip
                 {
                     graphics.DrawString(text, font, brush, bounds);
                 }
-            });
+            }, bounds);
         }
 
         internal void Cancel()
@@ -192,7 +298,9 @@ namespace MiniSnip
             if (_movingMark != null)
             {
                 _movingMark.Offset = _originalOffset;
+                _movingMark.Angle = _originalAngle;
                 _movingMark = null;
+                _rotating = false;
             }
             _activeStroke = null;
             _pendingCurve = null;
@@ -241,16 +349,53 @@ namespace MiniSnip
         private sealed class Mark
         {
             private readonly Action<Graphics> _draw;
+            private readonly RectangleF _bounds;
             internal Point Offset { get; set; }
+            internal float Angle { get; set; }
+            internal Stroke Stroke { get; private set; }
 
-            internal Mark(Action<Graphics> draw)
+            internal Mark(Action<Graphics> draw, RectangleF bounds, Stroke stroke)
             {
                 _draw = draw;
+                _bounds = bounds;
+                Stroke = stroke;
+            }
+
+            private PointF Pivot
+            {
+                get { return new PointF(_bounds.Left + _bounds.Width / 2, _bounds.Top + _bounds.Height / 2); }
+            }
+
+            internal PointF Center
+            {
+                get { return new PointF(Pivot.X + Offset.X, Pivot.Y + Offset.Y); }
+            }
+
+            internal RectangleF DisplayBounds
+            {
+                get
+                {
+                    RectangleF bounds = _bounds;
+                    float padding = Stroke == null ? 1 : Stroke.Width *
+                        (Stroke.Tool == AnnotationTool.Arrow ? 5 : 0.5f);
+                    bounds.Inflate(padding, padding);
+                    if (Angle == 0)
+                    {
+                        bounds.Offset(Offset.X, Offset.Y);
+                        return bounds;
+                    }
+                    double radians = Angle * Math.PI / 180;
+                    double cosine = Math.Abs(Math.Cos(radians));
+                    double sine = Math.Abs(Math.Sin(radians));
+                    float width = (float)(bounds.Width * cosine + bounds.Height * sine);
+                    float height = (float)(bounds.Width * sine + bounds.Height * cosine);
+                    return new RectangleF(Center.X - width / 2, Center.Y - height / 2, width, height);
+                }
             }
 
             internal void Draw(Graphics graphics)
             {
-                if (Offset.IsEmpty)
+                if (Offset.IsEmpty && Angle == 0)
                 {
                     _draw(graphics);
                     return;
@@ -258,7 +403,9 @@ namespace MiniSnip
                 GraphicsState saved = graphics.Save();
                 try
                 {
-                    graphics.TranslateTransform(Offset.X, Offset.Y);
+                    graphics.TranslateTransform(Center.X, Center.Y);
+                    graphics.RotateTransform(Angle);
+                    graphics.TranslateTransform(-Pivot.X, -Pivot.Y);
                     _draw(graphics);
                 }
                 finally
@@ -270,21 +417,49 @@ namespace MiniSnip
 
         private sealed class Stroke
         {
-            private const float StrokeWidth = 3f;
+            internal float Width { get; set; }
             private readonly Color _color;
             private readonly Point _start;
             private readonly List<Point> _penPoints;
             private Point _current;
 
-            internal Stroke(AnnotationTool tool, Color color, Point start)
+            internal Stroke(AnnotationTool tool, Color color, Point start, float width)
             {
                 Tool = tool;
+                Width = width;
                 _color = color;
                 _start = start;
                 _current = start;
                 if (tool == AnnotationTool.Pen)
                 {
                     _penPoints = new List<Point> { start };
+                }
+            }
+
+            internal RectangleF Bounds
+            {
+                get
+                {
+                    RectangleF bounds = SelectionGeometry.Normalize(_start, _current);
+                    if (_penPoints != null)
+                    {
+                        foreach (Point p in _penPoints)
+                        {
+                            bounds = RectangleF.FromLTRB(Math.Min(bounds.Left, p.X), Math.Min(bounds.Top, p.Y),
+                                Math.Max(bounds.Right, p.X), Math.Max(bounds.Bottom, p.Y));
+                        }
+                    }
+                    if (Tool == AnnotationTool.Curve && Bend.HasValue)
+                    {
+                        PointF first, second;
+                        CurveControls(out first, out second);
+                        using (var path = new GraphicsPath())
+                        {
+                            path.AddBezier(_start, first, second, _current);
+                            bounds = path.GetBounds();
+                        }
+                    }
+                    return bounds;
                 }
             }
 
@@ -329,13 +504,13 @@ namespace MiniSnip
                 {
                     using (SolidBrush brush = new SolidBrush(_color))
                     {
-                        float radius = StrokeWidth / 2f;
-                        graphics.FillEllipse(brush, _start.X - radius, _start.Y - radius, StrokeWidth, StrokeWidth);
+                        float radius = Width / 2f;
+                        graphics.FillEllipse(brush, _start.X - radius, _start.Y - radius, Width, Width);
                     }
                     return;
                 }
 
-                using (Pen pen = new Pen(_color, StrokeWidth))
+                using (Pen pen = new Pen(_color, Width))
                 {
                     switch (Tool)
                     {
@@ -376,14 +551,20 @@ namespace MiniSnip
                     return;
                 }
 
+                PointF first, second;
+                CurveControls(out first, out second);
+                graphics.DrawBezier(pen, _start, first, second, _current);
+            }
+
+            private void CurveControls(out PointF first, out PointF second)
+            {
                 // Offset both Bezier control points so that the curve passes through the chosen bend.
                 float dx = _current.X - _start.X;
                 float dy = _current.Y - _start.Y;
                 float offsetX = (Bend.Value.X - (_start.X + dx / 2f)) * (4f / 3f);
                 float offsetY = (Bend.Value.Y - (_start.Y + dy / 2f)) * (4f / 3f);
-                PointF first = new PointF(_start.X + dx / 3f + offsetX, _start.Y + dy / 3f + offsetY);
-                PointF second = new PointF(_current.X - dx / 3f + offsetX, _current.Y - dy / 3f + offsetY);
-                graphics.DrawBezier(pen, _start, first, second, _current);
+                first = new PointF(_start.X + dx / 3f + offsetX, _start.Y + dy / 3f + offsetY);
+                second = new PointF(_current.X - dx / 3f + offsetX, _current.Y - dy / 3f + offsetY);
             }
         }
     }

@@ -5,6 +5,11 @@ Notable SCREENSNIPY changes and the MiniSnipy and MiniSnip release history are d
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## ScreenSnipy 1.0.2
+
+- Rotate selected annotations with a rotation handle and distinct pointer cues.
+- Set annotation stroke width with three presets or a custom value.
+
 ## ScreenSnipy 1.0.1
 
 - Drag existing screenshot annotations to reposition them. Undo restores the previous position.

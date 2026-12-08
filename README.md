@@ -32,6 +32,8 @@ When SCREENSNIPY starts, its icon appears in the Windows notification area, whic
 | 拖动、按住 `Shift` 拖动或单击高亮窗口 / Drag, Shift-drag or click a highlighted window | 选择区域、正方形或窗口 / Select an area, square or window |
 | 矩形、椭圆、画笔 / Rectangle, Ellipse, Pen | 标注截图 / Annotate the screenshot |
 | 线条 / Lines | 选择箭头、直线或曲线。画曲线时，拖出两端后移动鼠标，单击确定弯曲位置 / Choose Arrow, Straight line or Curve. For a curve, drag between its ends, move to bend it, then click to confirm |
+| 粗细 / Width | 选择 1、3、6 px 或输入 1–30 px / Choose 1, 3 or 6 px, or enter 1–30 px |
+| 移动和旋转 / Move and rotate | 拖动已有标注可移动。选中后拖动圆形手柄可旋转 / Drag an existing mark to move it. Select it and drag the circular handle to rotate |
 | 文本 / Text | 单击选区输入文字。`Enter` 换行，`Ctrl + Enter` 确认，`Esc` 取消输入 / Click in the selection to type. Use `Enter` for a new line, `Ctrl + Enter` to confirm and `Esc` to cancel |
 | 提取文字 / Extract | 识别选区原图中的文字，在结果窗口检查、编辑或复制 / Recognize text in the original selection, then review, edit or copy it in the result window |
 | `Ctrl + Z` / `Ctrl + C` / `Ctrl + S` | 撤销标注、复制截图、保存 PNG / Undo a mark, copy the screenshot or save a PNG |

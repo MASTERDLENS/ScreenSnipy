@@ -25,6 +25,7 @@ namespace MiniSnip.Tests
             Run("PNG includes annotations inside the crop", TestAnnotationExport);
             Run("Lines and text are exported and undone in order", TestLineAndTextExport);
             Run("All annotation types can be dragged, cancelled and undone", TestMoveAnnotations);
+            Run("Rotation, stroke widths, and undo survive export", TestRotateAndWidth);
             Run("Lines are grouped and Text is a separate tool", TestMarkupToolbar);
             Run("Extract dispatches independently of the annotation tool", TestExtractButton);
             Run("Recording menu selects the requested audio source", TestRecordingAudioMenu);
@@ -177,6 +178,51 @@ namespace MiniSnip.Tests
                     buttonNames.Add(item.AccessibleName);
                 }
                 AssertTrue(buttonNames.IsSupersetOf(requiredButtons), "A requested toolbar control is missing.");
+            }
+        }
+
+        private static void TestRotateAndWidth()
+        {
+            var marks = new AnnotationLayer();
+            var crop = new Rectangle(0, 0, 150, 130);
+            marks.Begin(AnnotationTool.Line, Color.Red, new Point(40, 60), 1);
+            marks.End(new Point(100, 60));
+            var handle = new Point(70, 38);
+            AssertTrue(marks.CanRotateAt(handle, crop), "Expected a rotation handle.");
+            AssertTrue(marks.TryBeginRotate(handle, crop), "Rotation gesture should begin on its handle.");
+            marks.EndMove(new Point(100, 60));
+            AssertTrue(marks.CanMoveAt(new Point(70, 83)), "Rotated stroke should be vertical and selectable.");
+            AssertTrue(!marks.CanMoveAt(new Point(93, 60)), "Old horizontal stroke must disappear.");
+            marks.Undo();
+            AssertTrue(marks.CanMoveAt(new Point(93, 60)), "Undo should restore the original angle.");
+            marks.SetSelectedWidth(12);
+            using (var background = new Bitmap(150, 130))
+            using (Bitmap exported = CaptureOverlayForm.RenderScreenshot(background, crop, marks))
+            {
+                AssertTrue(exported.GetPixel(70, 65).A > 0, "Export should reflect custom stroke width.");
+                AssertEqual(0, (int)exported.GetPixel(handle.X, handle.Y).A);
+            }
+            marks.Undo();
+            using (var background = new Bitmap(150, 130))
+            using (Bitmap exported = CaptureOverlayForm.RenderScreenshot(background, crop, marks))
+            {
+                AssertEqual(0, (int)exported.GetPixel(70, 65).A);
+            }
+
+            using (var toolbar = new AnnotationToolbar())
+            {
+                var menu = (ToolStripDropDownButton)FindToolbarItem(toolbar, UiText.Choose("粗细", "Width"));
+                AssertTrue(menu != null, "Width requires its own toolbar button.");
+                menu.DropDownItems[0].PerformClick();
+                AssertEqual(1f, toolbar.StrokeWidth);
+                menu.DropDownItems[1].PerformClick();
+                AssertEqual(3f, toolbar.StrokeWidth);
+                menu.DropDownItems[2].PerformClick();
+                AssertEqual(6f, toolbar.StrokeWidth);
+                var host = (ToolStripControlHost)menu.DropDownItems[5];
+                ((NumericUpDown)host.Control).Value = 17;
+                menu.DropDownItems[6].PerformClick();
+                AssertEqual(17f, toolbar.StrokeWidth);
             }
         }
 

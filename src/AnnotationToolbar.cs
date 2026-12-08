@@ -23,6 +23,8 @@ namespace MiniSnip
 
         internal event EventHandler ToolChanged;
         internal event EventHandler UndoRequested;
+        internal event EventHandler StrokeWidthChanged;
+        internal float StrokeWidth { get; private set; }
         internal event EventHandler SaveRequested;
         internal event EventHandler CopyRequested;
         internal event EventHandler ExtractRequested;
@@ -86,6 +88,8 @@ namespace MiniSnip
             _lineMenu.DropDownItems.Add(LineChoice(UiText.Choose("曲线", "Curve"), AnnotationTool.Curve));
             Items.Insert(_toolButtons.Length - 1, _lineMenu);
             SelectTool(_toolButtons[0], AnnotationTool.Rectangle);
+            StrokeWidth = 3;
+            Items.Add(CreateWidthMenu());
             Items.Add(new ToolStripSeparator());
 
             Color[] colors = { Color.Black, Red, Color.FromArgb(16, 151, 71), Color.FromArgb(31, 105, 234), Color.FromArgb(247, 202, 29) };
@@ -206,6 +210,48 @@ namespace MiniSnip
                 }
             };
             return item;
+        }
+
+        private ToolStripDropDownButton CreateWidthMenu()
+        {
+            string label = UiText.Choose("粗细", "Width");
+            var menu = new ToolStripDropDownButton(label)
+            {
+                AccessibleName = label,
+                AutoToolTip = false,
+                ForeColor = Foreground,
+                ToolTipText = UiText.Choose("调整标注线宽", "Change annotation stroke width")
+            };
+            foreach (int width in new[] { 1, 3, 6 })
+            {
+                int preset = width;
+                menu.DropDownItems.Add(width + " px", null, delegate { SetStrokeWidth(preset); });
+            }
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            var input = new NumericUpDown { Minimum = 1, Maximum = 30, Value = 3, Width = 80,
+                AccessibleName = UiText.Choose("自定义粗细（像素）", "Custom width in pixels") };
+            menu.DropDownItems.Add(new ToolStripLabel(UiText.Choose("自定义（px）", "Custom (px)")));
+            menu.DropDownItems.Add(new ToolStripControlHost(input));
+            var apply = new ToolStripMenuItem(UiText.Choose("应用", "Apply"));
+            apply.Click += delegate { SetStrokeWidth(input.Value); };
+            input.KeyDown += delegate(object sender, KeyEventArgs args)
+            {
+                if (args.KeyCode == Keys.Enter)
+                {
+                    args.SuppressKeyPress = true;
+                    SetStrokeWidth(input.Value);
+                    menu.HideDropDown();
+                }
+            };
+            menu.DropDownItems.Add(apply);
+            menu.DropDownOpening += delegate { input.Value = (decimal)StrokeWidth; };
+            return menu;
+        }
+
+        private void SetStrokeWidth(decimal width)
+        {
+            StrokeWidth = (float)width;
+            Raise(StrokeWidthChanged);
         }
 
         private static ToolStripButton CreateButton(string text, string tip)
