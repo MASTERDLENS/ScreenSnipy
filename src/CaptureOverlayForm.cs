@@ -520,6 +520,7 @@ namespace MiniSnip
             _annotationToolbar.UndoRequested += delegate { UndoAnnotation(); };
             _annotationToolbar.SaveRequested += delegate { SaveScreenshot(); };
             _annotationToolbar.CopyRequested += delegate { CopyScreenshot(); };
+            _annotationToolbar.ExtractRequested += OnExtractRequested;
             _annotationToolbar.CancelRequested += delegate { Close(); };
             _annotationToolbar.RecordingRequested += audio => BeginInvoke((MethodInvoker)delegate { ChooseRecordingPath(audio); });
             Controls.Add(_annotationToolbar);

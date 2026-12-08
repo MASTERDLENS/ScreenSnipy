@@ -18,12 +18,14 @@ namespace MiniSnip
         private readonly ToolStripDropDownButton _recordMenu;
         private readonly ToolStripButton[] _colorButtons;
         private readonly ToolStripButton _undoButton;
+        private readonly ToolStripButton _extractButton;
         private readonly Bitmap[] _icons;
 
         internal event EventHandler ToolChanged;
         internal event EventHandler UndoRequested;
         internal event EventHandler SaveRequested;
         internal event EventHandler CopyRequested;
+        internal event EventHandler ExtractRequested;
         internal event EventHandler CancelRequested;
         internal event Action<RecordingAudio> RecordingRequested;
 
@@ -33,6 +35,12 @@ namespace MiniSnip
         internal bool CanUndo
         {
             set { _undoButton.Enabled = value; }
+        }
+
+        internal bool CanExtract
+        {
+            get { return _extractButton.Enabled; }
+            set { _extractButton.Enabled = value; }
         }
 
         internal AnnotationToolbar()
@@ -112,6 +120,11 @@ namespace MiniSnip
                 UiText.Choose("复制截图 (Ctrl+C)", "Copy screenshot (Ctrl+C)"));
             copyButton.Click += delegate { Raise(CopyRequested); };
             Items.Add(copyButton);
+
+            _extractButton = CreateButton(UiText.Choose("提取文字", "Extract"),
+                UiText.Choose("识别选区中的文字 (OCR)", "Extract text from the selection (OCR)"));
+            _extractButton.Click += delegate { Raise(ExtractRequested); };
+            Items.Add(_extractButton);
 
             ToolStripButton saveButton = CreateButton(UiText.Choose("保存", "Save"),
                 UiText.Choose("选择文件夹并保存 PNG (Ctrl+S)", "Save screenshot as PNG (Ctrl+S)"));

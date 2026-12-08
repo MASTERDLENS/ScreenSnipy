@@ -5,6 +5,10 @@ Notable SCREENSNIPY changes and the MiniSnipy and MiniSnip release history are d
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## 2.0.4
+
+- Add offline text extraction from the selected screenshot area, with a review and copy dialog.
+
 ## 2.0.3
 
 - Use the new logo for executable files and the Windows notification area.

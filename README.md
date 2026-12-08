@@ -23,6 +23,7 @@ When SCREENSNIPY starts, its icon appears in the Windows notification area, whic
 | 矩形、椭圆、画笔 / Rectangle, Ellipse, Pen | 标注截图 / Annotate the screenshot |
 | 线条 / Lines | 选择箭头、直线或曲线。画曲线时，拖出两端后移动鼠标，单击确定弯曲位置 / Choose Arrow, Straight line or Curve. For a curve, drag between its ends, move to bend it, then click to confirm |
 | 文本 / Text | 单击选区输入文字。`Enter` 换行，`Ctrl + Enter` 确认，`Esc` 取消输入 / Click in the selection to type. Use `Enter` for a new line, `Ctrl + Enter` to confirm and `Esc` to cancel |
+| 提取文字 / Extract | 识别选区原图中的文字，在结果窗口检查、编辑或复制 / Recognize text in the original selection, then review, edit or copy it in the result window |
 | `Ctrl + Z` / `Ctrl + C` / `Ctrl + S` | 撤销标注、复制截图、保存 PNG / Undo a mark, copy the screenshot or save a PNG |
 | 录屏 / Record | 选择电脑声音、麦克风、两者或无音频，选定保存路径后开始录制 / Choose system audio, microphone, both or video only, and choose a path to start recording |
 | 停止并保存 / Stop and save | 结束录制并保存 MP4 / Finish and save an MP4 |
@@ -31,6 +32,8 @@ When SCREENSNIPY starts, its icon appears in the Windows notification area, whic
 录屏框选范围须在同一台显示器内。录制时会保留选区边框，框内页面可以继续操作。按截图或录屏快捷键可回到停止面板。静音也会正常保存 MP4。选择「无音频」时，MP4 只包含画面。
 
 Choose an area on one display. The recording outline stays visible while you work inside it. Press either shortcut to focus the controls. Recordings still save when the selected source is silent. Choose **None (video only)** to omit the audio track.
+
+文字提取在本机处理，使用 Windows 已安装的文字识别语言。Text extraction runs locally and uses the OCR languages installed in Windows.
 
 ## 卸载 / Uninstall
 

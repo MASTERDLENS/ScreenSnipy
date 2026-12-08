@@ -25,6 +25,7 @@ namespace MiniSnip.Tests
             Run("PNG includes annotations inside the crop", TestAnnotationExport);
             Run("Lines and text are exported and undone in order", TestLineAndTextExport);
             Run("Lines are grouped and Text is a separate tool", TestMarkupToolbar);
+            Run("Extract dispatches independently of the annotation tool", TestExtractButton);
             Run("Recording menu selects the requested audio source", TestRecordingAudioMenu);
             Run("Screenshot and recording shortcuts validate and round-trip", TestHotkeyShortcuts);
 
@@ -165,9 +166,9 @@ namespace MiniSnip.Tests
                 AssertEqual(AnnotationTool.Rectangle, toolbar.SelectedTool);
 
 #if MINISNIPY_ENGLISH
-                string[] requiredButtons = { "Rectangle", "Ellipse", "Pen", "Lines", "Text", "Black", "Red", "Green", "Blue", "Yellow", "Undo", "Copy", "Save", "Record", "Cancel" };
+                string[] requiredButtons = { "Rectangle", "Ellipse", "Pen", "Lines", "Text", "Black", "Red", "Green", "Blue", "Yellow", "Undo", "Copy", "Extract", "Save", "Record", "Cancel" };
 #else
-                string[] requiredButtons = { "矩形", "椭圆", "画笔", "线条", "文本", "黑色", "红色", "绿色", "蓝色", "黄色", "撤销", "复制", "保存", "录屏", "取消" };
+                string[] requiredButtons = { "矩形", "椭圆", "画笔", "线条", "文本", "黑色", "红色", "绿色", "蓝色", "黄色", "撤销", "复制", "提取文字", "保存", "录屏", "取消" };
 #endif
                 HashSet<string> buttonNames = new HashSet<string>();
                 foreach (ToolStripItem item in toolbar.Items)
@@ -261,6 +262,20 @@ namespace MiniSnip.Tests
                 text.PerformClick();
                 AssertTrue(text.Checked, "The Text button should indicate when it is active.");
                 AssertEqual(AnnotationTool.Text, toolbar.SelectedTool);
+            }
+        }
+
+        private static void TestExtractButton()
+        {
+            using (AnnotationToolbar toolbar = new AnnotationToolbar())
+            {
+                ToolStripButton extract = FindToolbarItem(toolbar, UiText.Choose("提取文字", "Extract")) as ToolStripButton;
+                AssertTrue(extract != null, "An independent Extract button is required.");
+                bool requested = false;
+                toolbar.ExtractRequested += delegate { requested = true; };
+                extract.PerformClick();
+                AssertTrue(requested, "Extract must request text recognition.");
+                AssertEqual(AnnotationTool.Rectangle, toolbar.SelectedTool);
             }
         }
 
