@@ -12,7 +12,6 @@ namespace MiniSnip
     internal sealed class CaptureOverlayForm : Form
     {
         private const int DragThreshold = 4;
-        private const string ToolbarTitle = "MiniSnipy";
         private static readonly string ToolbarHint = UiText.Choose("拖动框选区域，或单击选中窗口", "Drag to select or click a window");
         private static readonly string WindowLabel = UiText.Choose("单击选中窗口", "Click to select this window");
 
@@ -52,6 +51,8 @@ namespace MiniSnip
         private Rectangle _cachedSelectionLabelBounds;
         private bool _hasCachedSelectionLabel;
         private Rectangle _lockedSelection;
+
+        internal event Action<Rectangle, string, RecordingAudio> RecordingRequested;
         private readonly AnnotationLayer _annotations = new AnnotationLayer();
         private AnnotationToolbar _annotationToolbar;
 
@@ -76,7 +77,7 @@ namespace MiniSnip
             _panelBorderPen = new Pen(Color.FromArgb(105, 132, 150, 178), 1);
 
             FormBorderStyle = FormBorderStyle.None;
-            Text = UiText.AppTitle;
+            Text = UiText.AppName;
             StartPosition = FormStartPosition.Manual;
             Bounds = _screenBounds;
             TopMost = true;
@@ -439,6 +440,7 @@ namespace MiniSnip
             _annotationToolbar.SaveRequested += delegate { SaveScreenshot(); };
             _annotationToolbar.CopyRequested += delegate { CopyScreenshot(); };
             _annotationToolbar.CancelRequested += delegate { Close(); };
+            _annotationToolbar.RecordingRequested += audio => BeginInvoke((MethodInvoker)delegate { ChooseRecordingPath(audio); });
             Controls.Add(_annotationToolbar);
 
             Rectangle monitor = ScreenToClient(Screen.FromPoint(ClientToScreen(mousePosition)).Bounds);
@@ -547,6 +549,49 @@ namespace MiniSnip
             }
         }
 
+        private void ChooseRecordingPath(RecordingAudio audio)
+        {
+            Action<Rectangle, string, RecordingAudio> handler = RecordingRequested;
+            if (handler == null || IsDisposed)
+            {
+                return;
+            }
+
+            Rectangle region = new Rectangle(ClientToScreen(_lockedSelection.Location), _lockedSelection.Size);
+            if (region.Width < 16 || region.Height < 16 || !Screen.FromRectangle(region).Bounds.Contains(region))
+            {
+                MessageBox.Show(this,
+                    UiText.Choose("录屏区域至少为 16 × 16 像素，并且须位于同一台显示器内。请按 Esc 后重新框选。",
+                        "Select a recording area of at least 16 × 16 pixels on one display. Press Esc to select a new area."),
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string path;
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Title = UiText.Choose("保存有声录屏", "Save recording with audio");
+                dialog.Filter = UiText.Choose("MP4 视频 (*.mp4)|*.mp4", "MP4 video (*.mp4)|*.mp4");
+                dialog.DefaultExt = "mp4";
+                dialog.AddExtension = true;
+                dialog.RestoreDirectory = true;
+                dialog.FileName = DateTime.Now.ToString(UiText.Choose("'录屏_'yyyyMMdd_HHmmss'.mp4'", "'Recording_'yyyyMMdd_HHmmss'.mp4'"));
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+                path = dialog.FileName;
+            }
+
+            if (!string.Equals(Path.GetExtension(path), ".mp4", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(this, UiText.Choose("录屏文件需要使用 .mp4 扩展名。", "Use the .mp4 file extension for recordings."),
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            handler(region, path, audio);
+        }
+
         private static void SetClipboardImageWithRetry(Image image)
         {
             for (int attempt = 0; attempt < 4; attempt++)
@@ -623,8 +668,8 @@ namespace MiniSnip
             graphics.SmoothingMode = previousSmoothingMode;
 
             int titleLeft = _hintBounds.Left + 29;
-            graphics.DrawString(ToolbarTitle, _titleFont, _hintTextBrush, titleLeft, _hintBounds.Top + 13);
-            int separatorLeft = titleLeft + (int)Math.Ceiling(graphics.MeasureString(ToolbarTitle, _titleFont).Width) + 10;
+            graphics.DrawString(UiText.AppName, _titleFont, _hintTextBrush, titleLeft, _hintBounds.Top + 13);
+            int separatorLeft = titleLeft + (int)Math.Ceiling(graphics.MeasureString(UiText.AppName, _titleFont).Width) + 10;
             graphics.DrawLine(
                 _panelBorderPen,
                 separatorLeft,

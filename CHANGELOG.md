@@ -1,9 +1,15 @@
 # Changelog
 
-Notable MiniSnipy changes and the upstream release history are documented here.
+Notable SCREENSNIPY changes and the MiniSnipy and MiniSnip release history are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
+
+## 2.0.0
+
+- Release as SCREENSNIPY with separate Simplified Chinese and English packages.
+- Add region recording with system audio, microphone audio, or both, powered by ScreenRecorderLib 7.0.1.
+- Add recording controls and a tray menu to the existing screenshot and annotation workflow.
 
 ## 1.1.0
 

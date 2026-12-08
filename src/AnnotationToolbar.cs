@@ -22,6 +22,7 @@ namespace MiniSnip
         internal event EventHandler SaveRequested;
         internal event EventHandler CopyRequested;
         internal event EventHandler CancelRequested;
+        internal event Action<RecordingAudio> RecordingRequested;
 
         internal AnnotationTool SelectedTool { get; private set; }
         internal Color SelectedColor { get; private set; }
@@ -33,7 +34,7 @@ namespace MiniSnip
 
         internal AnnotationToolbar()
         {
-            AccessibleName = UiText.Choose("截图标注工具栏", "Screenshot annotation toolbar");
+            AccessibleName = UiText.Choose("截图和录屏工具栏", "Screenshot and recording toolbar");
             Dock = DockStyle.None;
             GripStyle = ToolStripGripStyle.Hidden;
             CanOverflow = false;
@@ -104,6 +105,21 @@ namespace MiniSnip
             saveButton.Click += delegate { Raise(SaveRequested); };
             Items.Add(saveButton);
 
+            Items.Add(new ToolStripSeparator());
+            string recordLabel = UiText.Choose("录屏", "Record");
+            ToolStripDropDownButton recordButton = new ToolStripDropDownButton(recordLabel)
+            {
+                AccessibleName = recordLabel,
+                ForeColor = Foreground,
+                AutoToolTip = false,
+                ToolTipText = UiText.Choose("选择音源并录制 MP4", "Choose an audio source and record MP4")
+            };
+            recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("电脑声音", "System audio"), RecordingAudio.System));
+            recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("麦克风", "Microphone"), RecordingAudio.Microphone));
+            recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("电脑声音和麦克风", "System audio and microphone"),
+                RecordingAudio.SystemAndMicrophone));
+            Items.Add(recordButton);
+
             ToolStripButton cancelButton = CreateButton(UiText.Choose("取消", "Cancel"), UiText.Choose("关闭截图 (Esc)", "Cancel capture (Esc)"));
             cancelButton.Click += delegate { Raise(CancelRequested); };
             Items.Add(cancelButton);
@@ -122,6 +138,20 @@ namespace MiniSnip
                     }
                 }
             }
+        }
+
+        private ToolStripMenuItem RecordingChoice(string label, RecordingAudio audio)
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem(label);
+            item.Click += delegate
+            {
+                Action<RecordingAudio> handler = RecordingRequested;
+                if (handler != null)
+                {
+                    handler(audio);
+                }
+            };
+            return item;
         }
 
         private static ToolStripButton CreateButton(string text, string tip)

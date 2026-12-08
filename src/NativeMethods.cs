@@ -13,6 +13,7 @@ namespace MiniSnip
         internal const int WsExToolWindow = 0x00000080;
         internal const int DwmwaExtendedFrameBounds = 9;
         internal const int DwmwaCloaked = 14;
+        internal const uint WdaExcludeFromCapture = 0x11;
         private static readonly int NativeRectangleSize = Marshal.SizeOf(typeof(NativeRectangle));
 
         internal delegate bool EnumWindowsProc(IntPtr windowHandle, IntPtr parameter);
@@ -77,6 +78,13 @@ namespace MiniSnip
         [DllImport("user32.dll", EntryPoint = "SetProcessDpiAwarenessContext")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool SetWindowDisplayAffinity(IntPtr windowHandle, uint affinity);
+
+        [DllImport("dwmapi.dll")]
+        internal static extern int DwmFlush();
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmGetWindowAttribute(

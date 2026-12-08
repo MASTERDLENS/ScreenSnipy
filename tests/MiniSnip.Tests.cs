@@ -23,6 +23,7 @@ namespace MiniSnip.Tests
             Run("Overlay constructs on current desktop", TestOverlayConstruction);
             Run("Completing a selection keeps the annotation toolbar open", TestSelectionOpensEditor);
             Run("PNG includes annotations inside the crop", TestAnnotationExport);
+            Run("Recording menu selects the requested audio source", TestRecordingAudioMenu);
 
             if (_failures != 0)
             {
@@ -161,9 +162,9 @@ namespace MiniSnip.Tests
                 AssertEqual(AnnotationTool.Rectangle, toolbar.SelectedTool);
 
 #if MINISNIPY_ENGLISH
-                string[] requiredButtons = { "Rectangle", "Ellipse", "Pen", "Black", "Red", "Green", "Blue", "Yellow", "Undo", "Copy", "Save", "Cancel" };
+                string[] requiredButtons = { "Rectangle", "Ellipse", "Pen", "Black", "Red", "Green", "Blue", "Yellow", "Undo", "Copy", "Save", "Record", "Cancel" };
 #else
-                string[] requiredButtons = { "矩形", "椭圆", "画笔", "黑色", "红色", "绿色", "蓝色", "黄色", "撤销", "复制", "保存", "取消" };
+                string[] requiredButtons = { "矩形", "椭圆", "画笔", "黑色", "红色", "绿色", "蓝色", "黄色", "撤销", "复制", "保存", "录屏", "取消" };
 #endif
                 HashSet<string> buttonNames = new HashSet<string>();
                 foreach (ToolStripItem item in toolbar.Items)
@@ -171,6 +172,34 @@ namespace MiniSnip.Tests
                     buttonNames.Add(item.AccessibleName);
                 }
                 AssertTrue(buttonNames.IsSupersetOf(requiredButtons), "A requested toolbar control is missing.");
+            }
+        }
+
+        private static void TestRecordingAudioMenu()
+        {
+            using (AnnotationToolbar toolbar = new AnnotationToolbar())
+            {
+                ToolStripDropDownButton record = null;
+                foreach (ToolStripItem item in toolbar.Items)
+                {
+                    if (item is ToolStripDropDownButton)
+                    {
+                        record = (ToolStripDropDownButton)item;
+                        break;
+                    }
+                }
+
+                AssertTrue(record != null, "The toolbar should offer recording.");
+                RecordingAudio[] expected = { RecordingAudio.System, RecordingAudio.Microphone, RecordingAudio.SystemAndMicrophone };
+                AssertEqual(expected.Length, record.DropDownItems.Count);
+                List<RecordingAudio> selections = new List<RecordingAudio>();
+                toolbar.RecordingRequested += selections.Add;
+                for (int i = 0; i < expected.Length; i++)
+                {
+                    record.DropDownItems[i].PerformClick();
+                    AssertEqual(i + 1, selections.Count);
+                    AssertEqual(expected[i], selections[i]);
+                }
             }
         }
 

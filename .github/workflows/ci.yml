@@ -24,6 +24,14 @@ jobs:
         shell: powershell
         run: .\build.ps1
 
-      - name: Run tests
+      - name: Test Chinese edition
         shell: powershell
         run: .\test.ps1
+
+      - name: Build English edition
+        shell: powershell
+        run: .\build.ps1 -English
+
+      - name: Test English edition
+        shell: powershell
+        run: .\test.ps1 -English
