@@ -30,9 +30,12 @@ namespace MiniSnip
                 catch (Win32Exception error)
                 {
                     string message = error.NativeErrorCode == 1409
-                        ? "Alt + W 已被其他程序占用。释放这个快捷键后，再启动 MiniSnipy。"
-                        : "无法注册 Alt + W。Windows 错误代码：" + error.NativeErrorCode;
-                    MessageBox.Show(message, "MiniSnipy · 截图标注", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        ? UiText.Choose("Alt + W 已被其他程序占用。释放这个快捷键后，再启动 MiniSnipy。",
+                            "Alt + W is already in use. Free the shortcut and restart MiniSnipy.")
+                        : UiText.Choose("无法注册 Alt + W。Windows 错误代码：{0}",
+                            "Could not register Alt + W (Windows error {0}).");
+                    MessageBox.Show(string.Format(message, error.NativeErrorCode), UiText.AppTitle,
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 

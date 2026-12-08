@@ -63,7 +63,9 @@ Windows. The project stays easy to audit and quick to build:
 .\test.ps1
 ```
 
-The build writes `build/MiniSnipy.exe`. To build, verify, and install the tool for the current user, run `.\install.ps1`.
+The default build writes the Chinese `build/MiniSnipy.exe`. To build, verify, and install that edition for the current user, run `.\install.ps1`.
+
+Run `.\build.ps1 -English` to build `build/MiniSnipy-English.exe` and `.\test.ps1 -English` to test it. Close the other edition before switching, since both editions use `Alt + W` and share the single-instance lock.
 
 The test script compiles a temporary executable, runs the checks, and removes
 the temporary artifact. The current suite covers:

@@ -160,7 +160,11 @@ namespace MiniSnip.Tests
                 AssertTrue(toolbar != null, "The overlay should expose the annotation toolbar.");
                 AssertEqual(AnnotationTool.Rectangle, toolbar.SelectedTool);
 
-                string[] requiredButtons = { "矩形", "椭圆", "画笔", "黑色", "红色", "绿色", "蓝色", "黄色", "保存" };
+#if MINISNIPY_ENGLISH
+                string[] requiredButtons = { "Rectangle", "Ellipse", "Pen", "Black", "Red", "Green", "Blue", "Yellow", "Undo", "Copy", "Save", "Cancel" };
+#else
+                string[] requiredButtons = { "矩形", "椭圆", "画笔", "黑色", "红色", "绿色", "蓝色", "黄色", "撤销", "复制", "保存", "取消" };
+#endif
                 HashSet<string> buttonNames = new HashSet<string>();
                 foreach (ToolStripItem item in toolbar.Items)
                 {

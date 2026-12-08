@@ -1,9 +1,13 @@
+param([switch]$English)
+
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $framework = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
 $outputDirectory = Join-Path $repoRoot "build"
-$testOutput = Join-Path $outputDirectory "MiniSnip.Tests.exe"
+$testName = if ($English) { "MiniSnip.English.Tests.exe" } else { "MiniSnip.Tests.exe" }
+$testOutput = Join-Path $outputDirectory $testName
+$languageArguments = @(if ($English) { "/define:MINISNIPY_ENGLISH" })
 
 $references = @(
     (Join-Path $framework "System.dll"),
@@ -27,6 +31,7 @@ try {
         /optimize+ `
         /main:MiniSnip.Tests.TestProgram `
         "/out:$testOutput" `
+        @languageArguments `
         $referenceArguments `
         $sourceFiles `
         $testFiles

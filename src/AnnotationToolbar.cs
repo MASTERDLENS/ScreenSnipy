@@ -33,7 +33,7 @@ namespace MiniSnip
 
         internal AnnotationToolbar()
         {
-            AccessibleName = "截图标注工具栏";
+            AccessibleName = UiText.Choose("截图标注工具栏", "Screenshot annotation toolbar");
             Dock = DockStyle.None;
             GripStyle = ToolStripGripStyle.Hidden;
             CanOverflow = false;
@@ -48,9 +48,9 @@ namespace MiniSnip
 
             _toolButtons = new[]
             {
-                CreateButton("矩形", "绘制矩形"),
-                CreateButton("椭圆", "绘制圆形或椭圆"),
-                CreateButton("画笔", "用鼠标自由标记")
+                CreateButton(UiText.Choose("矩形", "Rectangle"), UiText.Choose("绘制矩形", "Draw a rectangle")),
+                CreateButton(UiText.Choose("椭圆", "Ellipse"), UiText.Choose("绘制圆形或椭圆", "Draw a circle or ellipse")),
+                CreateButton(UiText.Choose("画笔", "Pen"), UiText.Choose("用鼠标自由标记", "Draw freehand"))
             };
             AnnotationTool[] tools = { AnnotationTool.Rectangle, AnnotationTool.Ellipse, AnnotationTool.Pen };
             for (int i = 0; i < _toolButtons.Length; i++)
@@ -64,7 +64,11 @@ namespace MiniSnip
             Items.Add(new ToolStripSeparator());
 
             Color[] colors = { Color.Black, Red, Color.FromArgb(16, 151, 71), Color.FromArgb(31, 105, 234), Color.FromArgb(247, 202, 29) };
-            string[] names = { "黑色", "红色", "绿色", "蓝色", "黄色" };
+            string[] names =
+            {
+                UiText.Choose("黑色", "Black"), UiText.Choose("红色", "Red"), UiText.Choose("绿色", "Green"),
+                UiText.Choose("蓝色", "Blue"), UiText.Choose("黄色", "Yellow")
+            };
             _icons = new Bitmap[colors.Length + 1];
             _colorButtons = new ToolStripButton[colors.Length];
             for (int i = 0; i < colors.Length; i++)
@@ -81,23 +85,26 @@ namespace MiniSnip
             SelectColor(_colorButtons[1], Red);
             Items.Add(new ToolStripSeparator());
 
-            _undoButton = CreateButton("撤销", "撤销最后一笔 (Ctrl+Z)");
+            _undoButton = CreateButton(UiText.Choose("撤销", "Undo"),
+                UiText.Choose("撤销最后一笔 (Ctrl+Z)", "Undo last annotation (Ctrl+Z)"));
             _undoButton.Enabled = false;
             _undoButton.Click += delegate { Raise(UndoRequested); };
             Items.Add(_undoButton);
 
-            ToolStripButton copyButton = CreateButton("复制", "复制截图 (Ctrl+C)");
+            ToolStripButton copyButton = CreateButton(UiText.Choose("复制", "Copy"),
+                UiText.Choose("复制截图 (Ctrl+C)", "Copy screenshot (Ctrl+C)"));
             copyButton.Click += delegate { Raise(CopyRequested); };
             Items.Add(copyButton);
 
-            ToolStripButton saveButton = CreateButton("保存", "选择文件夹并保存 PNG (Ctrl+S)");
+            ToolStripButton saveButton = CreateButton(UiText.Choose("保存", "Save"),
+                UiText.Choose("选择文件夹并保存 PNG (Ctrl+S)", "Save screenshot as PNG (Ctrl+S)"));
             _icons[colors.Length] = CreateSaveIcon();
             saveButton.Image = _icons[colors.Length];
             saveButton.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
             saveButton.Click += delegate { Raise(SaveRequested); };
             Items.Add(saveButton);
 
-            ToolStripButton cancelButton = CreateButton("取消", "关闭截图 (Esc)");
+            ToolStripButton cancelButton = CreateButton(UiText.Choose("取消", "Cancel"), UiText.Choose("关闭截图 (Esc)", "Cancel capture (Esc)"));
             cancelButton.Click += delegate { Raise(CancelRequested); };
             Items.Add(cancelButton);
         }

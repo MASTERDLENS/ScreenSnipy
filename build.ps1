@@ -1,9 +1,13 @@
+param([switch]$English)
+
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $framework = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
 $outputDirectory = Join-Path $repoRoot "build"
-$output = Join-Path $outputDirectory "MiniSnipy.exe"
+$outputName = if ($English) { "MiniSnipy-English" } else { "MiniSnipy" }
+$output = Join-Path $outputDirectory "$outputName.exe"
+$languageArguments = @(if ($English) { "/define:MINISNIPY_ENGLISH" })
 
 $references = @(
     (Join-Path $framework "System.dll"),
@@ -16,7 +20,7 @@ $sourceFiles = Get-ChildItem -LiteralPath (Join-Path $repoRoot "src") -Filter "*
     Select-Object -ExpandProperty FullName
 
 New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
-Remove-Item -LiteralPath (Join-Path $outputDirectory "MiniSnipy.pdb") -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $outputDirectory "$outputName.pdb") -Force -ErrorAction SilentlyContinue
 
 & (Join-Path $framework "csc.exe") `
     /nologo `
@@ -26,6 +30,7 @@ Remove-Item -LiteralPath (Join-Path $outputDirectory "MiniSnipy.pdb") -Force -Er
     "/resource:$(Join-Path $repoRoot 'LICENSE'),MiniSnipy.LICENSE" `
     "/win32manifest:$(Join-Path $repoRoot 'app.manifest')" `
     "/out:$output" `
+    @languageArguments `
     $referenceArguments `
     $sourceFiles
 

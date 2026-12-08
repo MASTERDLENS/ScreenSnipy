@@ -13,8 +13,8 @@ namespace MiniSnip
     {
         private const int DragThreshold = 4;
         private const string ToolbarTitle = "MiniSnipy";
-        private const string ToolbarHint = "拖动框选区域，或单击选中窗口";
-        private const string WindowLabel = "单击选中窗口";
+        private static readonly string ToolbarHint = UiText.Choose("拖动框选区域，或单击选中窗口", "Drag to select or click a window");
+        private static readonly string WindowLabel = UiText.Choose("单击选中窗口", "Click to select this window");
 
         private readonly Rectangle _screenBounds;
         private readonly Bitmap _screenBitmap;
@@ -76,7 +76,7 @@ namespace MiniSnip
             _panelBorderPen = new Pen(Color.FromArgb(105, 132, 150, 178), 1);
 
             FormBorderStyle = FormBorderStyle.None;
-            Text = "MiniSnipy · 截图标注";
+            Text = UiText.AppTitle;
             StartPosition = FormStartPosition.Manual;
             Bounds = _screenBounds;
             TopMost = true;
@@ -504,7 +504,8 @@ namespace MiniSnip
             }
             catch (ExternalException)
             {
-                MessageBox.Show(this, "剪贴板暂时不可用，请再试一次。", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, UiText.Choose("剪贴板暂时不可用，请再试一次。", "The clipboard is busy. Try again."),
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -514,12 +515,12 @@ namespace MiniSnip
             Invalidate(_lockedSelection);
             using (SaveFileDialog dialog = new SaveFileDialog())
             {
-                dialog.Title = "保存截图";
-                dialog.Filter = "PNG 图像 (*.png)|*.png";
+                dialog.Title = UiText.Choose("保存截图", "Save screenshot");
+                dialog.Filter = UiText.Choose("PNG 图像 (*.png)|*.png", "PNG image (*.png)|*.png");
                 dialog.DefaultExt = "png";
                 dialog.AddExtension = true;
                 dialog.RestoreDirectory = true;
-                dialog.FileName = DateTime.Now.ToString("'截图_'yyyyMMdd_HHmmss'.png'");
+                dialog.FileName = DateTime.Now.ToString(UiText.Choose("'截图_'yyyyMMdd_HHmmss'.png'", "'Screenshot_'yyyyMMdd_HHmmss'.png'"));
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
                     return;
@@ -539,7 +540,9 @@ namespace MiniSnip
                     {
                         throw;
                     }
-                    MessageBox.Show(this, "保存失败，请选择其他文件夹后重试。", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this,
+                        UiText.Choose("保存失败，请选择其他文件夹后重试。", "Could not save the screenshot. Choose another folder and try again."),
+                        Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }
