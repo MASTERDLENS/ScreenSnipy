@@ -15,6 +15,7 @@ namespace MiniSnip
 
         private readonly ToolStripButton[] _toolButtons;
         private readonly ToolStripDropDownButton _lineMenu;
+        private readonly ToolStripDropDownButton _recordMenu;
         private readonly ToolStripButton[] _colorButtons;
         private readonly ToolStripButton _undoButton;
         private readonly Bitmap[] _icons;
@@ -122,23 +123,40 @@ namespace MiniSnip
 
             Items.Add(new ToolStripSeparator());
             string recordLabel = UiText.Choose("录屏", "Record");
-            ToolStripDropDownButton recordButton = new ToolStripDropDownButton(recordLabel)
+            _recordMenu = new ToolStripDropDownButton(recordLabel)
             {
                 AccessibleName = recordLabel,
                 ForeColor = Foreground,
                 AutoToolTip = false,
                 ToolTipText = UiText.Choose("选择音频选项并录制 MP4", "Choose audio options and record MP4")
             };
-            recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("电脑声音", "System audio"), RecordingAudio.System));
-            recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("麦克风", "Microphone"), RecordingAudio.Microphone));
-            recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("电脑声音和麦克风", "System audio and microphone"),
+            _recordMenu.DropDownItems.Add(RecordingChoice(UiText.Choose("电脑声音", "System audio"), RecordingAudio.System));
+            _recordMenu.DropDownItems.Add(RecordingChoice(UiText.Choose("麦克风", "Microphone"), RecordingAudio.Microphone));
+            _recordMenu.DropDownItems.Add(RecordingChoice(UiText.Choose("电脑声音和麦克风", "System audio and microphone"),
                 RecordingAudio.SystemAndMicrophone));
-            recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("无音频", "None (video only)"), RecordingAudio.None));
-            Items.Add(recordButton);
+            _recordMenu.DropDownItems.Add(RecordingChoice(UiText.Choose("无音频", "None (video only)"), RecordingAudio.None));
+            Items.Add(_recordMenu);
 
             ToolStripButton cancelButton = CreateButton(UiText.Choose("取消", "Cancel"), UiText.Choose("关闭截图 (Esc)", "Cancel capture (Esc)"));
             cancelButton.Click += delegate { Raise(CancelRequested); };
             Items.Add(cancelButton);
+        }
+
+        internal void ShowRecordingMenu()
+        {
+            if (_recordMenu.Placement == ToolStripItemPlacement.Overflow)
+            {
+                _recordMenu.DropDown.Show(this, new Point(0, Height));
+            }
+            else
+            {
+                _recordMenu.ShowDropDown();
+            }
+        }
+
+        internal void HideRecordingMenu()
+        {
+            _recordMenu.HideDropDown();
         }
 
         protected override void Dispose(bool disposing)

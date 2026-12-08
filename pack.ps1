@@ -13,7 +13,7 @@ $executables = [ordered]@{
 }
 foreach ($edition in $executables.Keys) {
     $editionDirectory = Join-Path $buildDirectory "SCREENSNIPY-$edition"
-    $fileNames = $executables[$edition], "ScreenRecorderLib.dll", "LICENSE", "ScreenRecorderLib-LICENSE.txt"
+    $fileNames = $executables[$edition], "Uninstall.exe", "ScreenRecorderLib.dll", "LICENSE", "ScreenRecorderLib-LICENSE.txt"
     $files = $fileNames | ForEach-Object { Join-Path $editionDirectory $_ }
     $package = Join-Path $buildDirectory "SCREENSNIPY-v$version-windows-x64-$edition.zip"
     $temporaryPackage = "$package.$([Guid]::NewGuid()).zip"

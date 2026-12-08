@@ -8,6 +8,8 @@ $edition = if ($English) { "en" } else { "zh" }
 $outputDirectory = Join-Path $repoRoot "build\SCREENSNIPY-$edition"
 $outputName = if ($English) { "SCREENSNIPY-English" } else { "SCREENSNIPY" }
 $output = Join-Path $outputDirectory "$outputName.exe"
+$uninstaller = Join-Path $outputDirectory "Uninstall.exe"
+$icon = Join-Path $repoRoot "assets\SCREENSNIPY.ico"
 $languageArguments = @(if ($English) { "/define:MINISNIPY_ENGLISH" })
 
 . (Join-Path $repoRoot "screenrecorderlib.ps1")
@@ -32,6 +34,7 @@ $sourceFiles = Get-ChildItem -LiteralPath (Join-Path $repoRoot "src") -Filter "*
     /optimize+ `
     "/resource:$(Join-Path $repoRoot 'LICENSE'),SCREENSNIPY.LICENSE" `
     "/win32manifest:$(Join-Path $repoRoot 'app.manifest')" `
+    "/win32icon:$icon" `
     "/out:$output" `
     @languageArguments `
     $referenceArguments `
@@ -42,4 +45,30 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination $outputDirectory
-Write-Host "Built $output"
+
+$fileManifest = Join-Path $outputDirectory "uninstall-files.txt"
+$ownedFiles = "$outputName.exe", "ScreenRecorderLib.dll", "LICENSE", "ScreenRecorderLib-LICENSE.txt"
+$ownedFiles | ForEach-Object {
+    $_ + "|" + (Get-FileHash -LiteralPath (Join-Path $outputDirectory $_) -Algorithm SHA256).Hash
+} | Set-Content -LiteralPath $fileManifest -Encoding ASCII
+
+& (Join-Path $framework "csc.exe") `
+    /nologo `
+    /codepage:65001 `
+    /target:winexe `
+    /platform:x64 `
+    /optimize+ `
+    "/reference:$(Join-Path $framework 'System.Windows.Forms.dll')" `
+    "/resource:$fileManifest,SCREENSNIPY.UninstallFiles" `
+    "/win32manifest:$(Join-Path $repoRoot 'app.manifest')" `
+    "/win32icon:$icon" `
+    "/out:$uninstaller" `
+    @languageArguments `
+    (Join-Path $repoRoot 'src\UiText.cs') `
+    (Join-Path $repoRoot 'uninstall\Program.cs')
+
+if ($LASTEXITCODE -ne 0) {
+    throw "SCREENSNIPY uninstaller build failed with exit code $LASTEXITCODE."
+}
+
+Write-Host "Built $output and $uninstaller"

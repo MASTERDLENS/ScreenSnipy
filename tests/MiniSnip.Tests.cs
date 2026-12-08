@@ -26,6 +26,7 @@ namespace MiniSnip.Tests
             Run("Lines and text are exported and undone in order", TestLineAndTextExport);
             Run("Lines are grouped and Text is a separate tool", TestMarkupToolbar);
             Run("Recording menu selects the requested audio source", TestRecordingAudioMenu);
+            Run("Screenshot and recording shortcuts validate and round-trip", TestHotkeyShortcuts);
 
             if (_failures != 0)
             {
@@ -293,6 +294,24 @@ namespace MiniSnip.Tests
                     AssertEqual(expected[i], selections[i]);
                 }
             }
+        }
+
+        private static void TestHotkeyShortcuts()
+        {
+            AssertEqual(1u, HotkeyShortcut.DefaultCapture.Modifiers);
+            AssertEqual(5u, HotkeyShortcut.DefaultRecording.Modifiers);
+            AssertEqual((uint)Keys.W, HotkeyShortcut.DefaultCapture.VirtualKey);
+
+            HotkeyShortcut shortcut;
+            AssertTrue(HotkeyShortcut.TryCreate(Keys.Control | Keys.Shift | Keys.K, out shortcut), "A valid chord should be accepted.");
+            AssertEqual(6u, shortcut.Modifiers);
+            AssertEqual((uint)Keys.K, shortcut.VirtualKey);
+            HotkeyShortcut stored;
+            AssertTrue(HotkeyShortcut.TryParse(shortcut.Serialize(), out stored), "A stored chord should parse.");
+            AssertEqual(shortcut, stored);
+            AssertTrue(!HotkeyShortcut.TryCreate(Keys.W, out shortcut), "A chord needs a modifier.");
+            AssertTrue(!HotkeyShortcut.TryCreate(Keys.Control | Keys.ControlKey, out shortcut), "Modifier-only chords are invalid.");
+            AssertTrue(!HotkeyShortcut.TryParse("invalid", out shortcut), "Unsupported saved values should be rejected.");
         }
 
         private static void SendMouse(CaptureOverlayForm overlay, string methodName, Point point)

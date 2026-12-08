@@ -7,8 +7,6 @@ namespace MiniSnip
     internal static class NativeMethods
     {
         internal const int WmHotkey = 0x0312;
-        internal const uint ModAlt = 0x0001;
-        internal const uint VkW = 0x57;
         internal const int GwlExStyle = -20;
         internal const int WsExToolWindow = 0x00000080;
         internal const int DwmwaExtendedFrameBounds = 9;

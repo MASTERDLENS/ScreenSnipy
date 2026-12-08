@@ -51,15 +51,22 @@ namespace MiniSnip
         private Rectangle _cachedSelectionLabelBounds;
         private bool _hasCachedSelectionLabel;
         private Rectangle _lockedSelection;
+        private bool _recordingMode;
         private Rectangle _annotationHintBounds;
         private string _annotationHint;
 
         internal event Action<Rectangle, string, RecordingAudio> RecordingRequested;
+        internal string SaveDirectory { get; set; }
         private readonly AnnotationLayer _annotations = new AnnotationLayer();
         private AnnotationToolbar _annotationToolbar;
 
-        internal CaptureOverlayForm()
+        internal CaptureOverlayForm() : this(null)
         {
+        }
+
+        internal CaptureOverlayForm(string saveDirectory)
+        {
+            SaveDirectory = saveDirectory;
             _screenBounds = SystemInformation.VirtualScreen;
             _screenBitmap = CaptureScreen(_screenBounds);
             _windows = WindowTargetDetector.Detect(_screenBounds);
@@ -100,6 +107,33 @@ namespace MiniSnip
             int shiftLeft = escapeLeft - 8 - shiftWidth;
             _shiftShortcutBounds = new Rectangle(shiftLeft, shortcutTop, shiftWidth, 22);
             _escapeShortcutBounds = new Rectangle(escapeLeft, shortcutTop, escapeWidth, 22);
+        }
+
+        internal void SetRecordingMode(bool recording)
+        {
+            _recordingMode = recording;
+            if (recording)
+            {
+                ShowRequestedRecordingMenu();
+            }
+            else if (_annotationToolbar != null)
+            {
+                _annotationToolbar.HideRecordingMenu();
+            }
+        }
+
+        private void ShowRequestedRecordingMenu()
+        {
+            if (_recordingMode && _annotationToolbar != null)
+            {
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    if (!IsDisposed && Visible && _recordingMode)
+                    {
+                        _annotationToolbar.ShowRecordingMenu();
+                    }
+                });
+            }
         }
 
         protected override void OnShown(EventArgs eventArgs)
@@ -511,6 +545,7 @@ namespace MiniSnip
             _annotationToolbar.Location = new Point(left, top);
             _annotationToolbar.BringToFront();
             Invalidate();
+            ShowRequestedRecordingMenu();
         }
 
         private Point ClampToSelection(Point point)
@@ -645,6 +680,7 @@ namespace MiniSnip
                 dialog.DefaultExt = "png";
                 dialog.AddExtension = true;
                 dialog.RestoreDirectory = true;
+                ApplyPreferredSaveFolder(dialog);
                 dialog.FileName = DateTime.Now.ToString(UiText.Choose("'截图_'yyyyMMdd_HHmmss'.png'", "'Screenshot_'yyyyMMdd_HHmmss'.png'"));
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
@@ -698,6 +734,7 @@ namespace MiniSnip
                 dialog.DefaultExt = "mp4";
                 dialog.AddExtension = true;
                 dialog.RestoreDirectory = true;
+                ApplyPreferredSaveFolder(dialog);
                 dialog.FileName = DateTime.Now.ToString(UiText.Choose("'录屏_'yyyyMMdd_HHmmss'.mp4'", "'Recording_'yyyyMMdd_HHmmss'.mp4'"));
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
@@ -713,6 +750,14 @@ namespace MiniSnip
                 return;
             }
             handler(region, path, audio);
+        }
+
+        private void ApplyPreferredSaveFolder(SaveFileDialog dialog)
+        {
+            if (Directory.Exists(SaveDirectory))
+            {
+                dialog.InitialDirectory = SaveDirectory;
+            }
         }
 
         private static void SetClipboardImageWithRetry(Image image)

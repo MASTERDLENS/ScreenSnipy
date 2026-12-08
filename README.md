@@ -9,15 +9,16 @@ SCREENSNIPY is a Windows tool for screenshot annotation and screen recording wit
 - [简体中文版](https://github.com/MASTERDLENS/MiniSnipy/releases/tag/screensnipy-v2.0.0-zh) · 解压整个 ZIP 后运行 `SCREENSNIPY.exe`。
 - [English edition](https://github.com/MASTERDLENS/MiniSnipy/releases/tag/screensnipy-v2.0.0-en) · Extract the entire ZIP, then run `SCREENSNIPY-English.exe`.
 
-两个版本共用 `Alt + W`。切换版本前，在托盘菜单选择「退出」。Windows 文件对话框使用系统语言。
+程序启动后，SCREENSNIPY 图标会出现在 Windows 通知区域，包括任务栏箭头展开的隐藏图标区。右击图标可调整截图或录屏快捷键、选择默认保存目录、设置开机启动或退出。切换语言版本前，请从托盘退出正在运行的版本。
 
-Both editions use `Alt + W`. To switch editions, first select **Exit** in the tray menu. Windows file dialogs follow the system language.
+When SCREENSNIPY starts, its icon appears in the Windows notification area, which includes the hidden icons menu beside the clock. Right-click it to edit either shortcut, set the default save folder, toggle startup at sign-in or exit. Exit the running edition before switching languages.
 
 ## 使用 / Usage
 
 | 操作 / Action | 功能 / Result |
 | --- | --- |
-| `Alt + W` 或双击托盘图标 / Double-click the tray icon | 打开框选 / Open the capture overlay |
+| `Alt + W` 或双击托盘图标 / Double-click the tray icon | 打开截图框选 / Open screenshot selection |
+| `Alt + Shift + W` | 打开录屏框选，框选后显示音源菜单 / Open recording selection and show the audio menu after selection |
 | 拖动、按住 `Shift` 拖动或单击高亮窗口 / Drag, Shift-drag or click a highlighted window | 选择区域、正方形或窗口 / Select an area, square or window |
 | 矩形、椭圆、画笔 / Rectangle, Ellipse, Pen | 标注截图 / Annotate the screenshot |
 | 线条 / Lines | 选择箭头、直线或曲线。画曲线时，拖出两端后移动鼠标，单击确定弯曲位置 / Choose Arrow, Straight line or Curve. For a curve, drag between its ends, move to bend it, then click to confirm |
@@ -27,9 +28,15 @@ Both editions use `Alt + W`. To switch editions, first select **Exit** in the tr
 | 停止并保存 / Stop and save | 结束录制并保存 MP4 / Finish and save an MP4 |
 | `Esc` | 关闭截图选择界面 / Close the capture overlay |
 
-录屏框选范围须在同一台显示器内。录制时会保留选区边框，框内页面可以继续操作。按 `Alt + W` 可回到停止面板。静音也会正常保存 MP4。选择「无音频」时，MP4 只包含画面。
+录屏框选范围须在同一台显示器内。录制时会保留选区边框，框内页面可以继续操作。按截图或录屏快捷键可回到停止面板。静音也会正常保存 MP4。选择「无音频」时，MP4 只包含画面。
 
-Choose an area on one display. The recording outline stays visible while you work inside it. Press `Alt + W` to focus the controls. Recordings still save when the selected source is silent. Choose **None (video only)** to omit the audio track.
+Choose an area on one display. The recording outline stays visible while you work inside it. Press either shortcut to focus the controls. Recordings still save when the selected source is silent. Choose **None (video only)** to omit the audio track.
+
+## 卸载 / Uninstall
+
+先从托盘退出 SCREENSNIPY，再运行同一目录下的 `Uninstall.exe`，核对目录后确认。截图和录屏文件会保留。
+
+Exit SCREENSNIPY from the tray, run `Uninstall.exe` in the same folder, and confirm the folder. Your screenshots and recordings are preserved.
 
 ## 来源与致谢 / Source and credits
 
