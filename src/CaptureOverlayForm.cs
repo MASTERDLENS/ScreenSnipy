@@ -630,16 +630,11 @@ namespace MiniSnip
             using (var writer = new BinaryWriter(stream))
             {
                 graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                Point[] tip = { new Point(25, 5), new Point(25, 13), new Point(17, 13) };
-                using (var outline = new Pen(Color.Black, 5f))
-                using (var fill = new Pen(Color.White, 2.5f))
+                using (var outline = new Pen(Color.White, 5f))
+                using (var fill = new Pen(Color.FromArgb(7, 91, 209), 2.5f))
                 {
-                    outline.LineJoin = LineJoin.Round;
-                    fill.LineJoin = LineJoin.Round;
-                    graphics.DrawArc(outline, 7, 7, 18, 18, -30, 310);
-                    graphics.DrawLines(outline, tip);
-                    graphics.DrawArc(fill, 7, 7, 18, 18, -30, 310);
-                    graphics.DrawLines(fill, tip);
+                    AnnotationLayer.DrawRotationGlyph(graphics, outline, PointF.Empty, 1);
+                    AnnotationLayer.DrawRotationGlyph(graphics, fill, PointF.Empty, 1);
                 }
                 graphics.Flush();
 

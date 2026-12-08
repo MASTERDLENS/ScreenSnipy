@@ -5,6 +5,10 @@ Notable SCREENSNIPY changes and the MiniSnipy and MiniSnip release history are d
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## ScreenSnipy 1.0.3
+
+- Refine the annotation rotation handle and pointer with a bent arrow and corner mark.
+
 ## ScreenSnipy 1.0.2
 
 - Rotate selected annotations with a rotation handle and distinct pointer cues.

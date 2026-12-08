@@ -163,9 +163,25 @@ namespace MiniSnip
                 graphics.DrawLine(guide, attachment, handle);
                 graphics.FillEllipse(Brushes.White, handle.X - 9, handle.Y - 9, 18, 18);
                 graphics.DrawEllipse(ink, handle.X - 9, handle.Y - 9, 18, 18);
-                graphics.DrawArc(ink, handle.X - 4, handle.Y - 4, 8, 8, 45, 275);
-                graphics.DrawLines(ink, new[] { new PointF(handle.X + 1, handle.Y - 5),
-                    new PointF(handle.X + 4, handle.Y - 3), new PointF(handle.X + 4, handle.Y - 6) });
+                DrawRotationGlyph(graphics, ink, new PointF(handle.X - 8, handle.Y - 8), 0.5f);
+            }
+        }
+
+        internal static void DrawRotationGlyph(Graphics graphics, Pen pen, PointF origin, float scale)
+        {
+            using (var path = new GraphicsPath())
+            using (var transform = new Matrix(scale, 0, 0, scale, origin.X, origin.Y))
+            {
+                path.AddBezier(6, 23, 5, 10, 11, 5, 25, 8);
+                path.AddLine(25, 8, 20, 13);
+                path.StartFigure();
+                path.AddLine(20, 3, 25, 8);
+                path.StartFigure();
+                path.AddLines(new[] { new Point(17, 20), new Point(24, 20), new Point(24, 27) });
+                path.Transform(transform);
+                pen.StartCap = pen.EndCap = LineCap.Round;
+                pen.LineJoin = LineJoin.Round;
+                graphics.DrawPath(pen, path);
             }
         }
 
