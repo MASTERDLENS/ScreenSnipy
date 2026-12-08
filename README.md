@@ -6,7 +6,7 @@
 
 ![ScreenSnipy Logo](docs/assets/screensnipy-social.png)
 
-[![下载简体中文版](https://img.shields.io/badge/Download-简体中文版-1769d2?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.3/SCREENSNIPY-v1.0.3-windows-x64-zh.zip) [![Download English](https://img.shields.io/badge/Download-English-253851?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.3/SCREENSNIPY-v1.0.3-windows-x64-en.zip)
+[![下载简体中文版](https://img.shields.io/badge/Download-简体中文版-1769d2?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.4/SCREENSNIPY-v1.0.4-windows-x64-zh.zip) [![Download English](https://img.shields.io/badge/Download-English-253851?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.4/SCREENSNIPY-v1.0.4-windows-x64-en.zip)
 
 ![15 秒演示：框选报错区域、画箭头并提取文字](docs/assets/screensnipy-demo.gif)
 
@@ -18,8 +18,8 @@ SCREENSNIPY is a Windows tool for screenshot annotation and screen recording wit
 
 ## 下载 / Downloads
 
-- [简体中文版](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.3/SCREENSNIPY-v1.0.3-windows-x64-zh.zip) · 解压整个 ZIP 后运行 `SCREENSNIPY.exe`。
-- [English edition](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.3/SCREENSNIPY-v1.0.3-windows-x64-en.zip) · Extract the entire ZIP, then run `SCREENSNIPY-English.exe`.
+- [简体中文版](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.4/SCREENSNIPY-v1.0.4-windows-x64-zh.zip) · 解压整个 ZIP 后运行 `SCREENSNIPY.exe`。
+- [English edition](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.4/SCREENSNIPY-v1.0.4-windows-x64-en.zip) · Extract the entire ZIP, then run `SCREENSNIPY-English.exe`.
 
 程序启动后，SCREENSNIPY 图标会出现在 Windows 通知区域，包括任务栏箭头展开的隐藏图标区。右击图标可调整截图或录屏快捷键、选择默认保存目录、设置开机启动或退出。切换语言版本前，请从托盘退出正在运行的版本。
 
