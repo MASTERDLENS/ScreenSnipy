@@ -24,6 +24,14 @@ namespace MiniSnip
         internal event EventHandler ToolChanged;
         internal event EventHandler UndoRequested;
         internal event EventHandler StrokeWidthChanged;
+        internal event EventHandler ColorChanged;
+        internal event EventHandler FontRequested;
+        private readonly ToolStripButton _fontButton;
+
+        internal bool CanFormatText
+        {
+            set { _fontButton.Enabled = value; }
+        }
         internal float StrokeWidth { get; private set; }
         internal event EventHandler SaveRequested;
         internal event EventHandler CopyRequested;
@@ -90,6 +98,11 @@ namespace MiniSnip
             SelectTool(_toolButtons[0], AnnotationTool.Rectangle);
             StrokeWidth = 3;
             Items.Add(CreateWidthMenu());
+            _fontButton = CreateButton(UiText.Choose("字体", "Font"),
+                UiText.Choose("调整文本的字体、样式和字号", "Change text font, style and size"));
+            _fontButton.Enabled = false;
+            _fontButton.Click += delegate { Raise(FontRequested); };
+            Items.Add(_fontButton);
             Items.Add(new ToolStripSeparator());
 
             Color[] colors = { Color.Black, Red, Color.FromArgb(16, 151, 71), Color.FromArgb(31, 105, 234), Color.FromArgb(247, 202, 29) };
@@ -284,6 +297,7 @@ namespace MiniSnip
         {
             SelectedColor = color;
             SetChecked(_colorButtons, selected);
+            Raise(ColorChanged);
         }
 
         private static void SetChecked(ToolStripButton[] buttons, ToolStripButton selected)

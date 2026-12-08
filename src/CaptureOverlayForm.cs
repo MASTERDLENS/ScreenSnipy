@@ -250,6 +250,11 @@ namespace MiniSnip
                     _annotations.CommitCurve(eventArgs.Location);
                     UpdateAnnotationUi();
                 }
+                else if (_annotations.TryBeginResize(eventArgs.Location, _lockedSelection))
+                {
+                    Capture = true;
+                    Cursor = Cursors.SizeNWSE;
+                }
                 else if (_annotations.TryBeginRotate(eventArgs.Location, _lockedSelection))
                 {
                     Capture = true;
@@ -259,6 +264,8 @@ namespace MiniSnip
                 {
                     Capture = true;
                     Cursor = Cursors.SizeAll;
+                    _annotationToolbar.CanFormatText = _annotations.HasSelectedText;
+                    Invalidate(_lockedSelection);
                 }
                 else if (_annotationToolbar.SelectedTool == AnnotationTool.Text)
                 {
@@ -268,7 +275,7 @@ namespace MiniSnip
                 {
                     _annotations.Begin(_annotationToolbar.SelectedTool, _annotationToolbar.SelectedColor, eventArgs.Location, _annotationToolbar.StrokeWidth);
                     Capture = true;
-                    Invalidate(_lockedSelection);
+                    UpdateAnnotationUi();
                 }
                 return;
             }
@@ -441,6 +448,13 @@ namespace MiniSnip
                     case Keys.Enter:
                         CopyScreenshot();
                         return true;
+                    case Keys.Delete:
+                        if (_annotations.DeleteSelected())
+                        {
+                            UpdateAnnotationUi();
+                            return true;
+                        }
+                        break;
                     case Keys.Control | Keys.Z:
                         UndoAnnotation();
                         return true;
@@ -544,6 +558,8 @@ namespace MiniSnip
                 UpdateAnnotationUi();
             };
             _annotationToolbar.UndoRequested += delegate { UndoAnnotation(); };
+            _annotationToolbar.FontRequested += delegate { ChooseTextFont(); };
+            _annotationToolbar.ColorChanged += delegate { ApplyTextColor(); };
             _annotationToolbar.StrokeWidthChanged += delegate
             {
                 _annotations.SetSelectedWidth(_annotationToolbar.StrokeWidth);
@@ -671,7 +687,8 @@ namespace MiniSnip
 
         private void UpdateAnnotationCursor(Point point)
         {
-            Cursor = _annotations.CanRotateAt(point, _lockedSelection) ? RotationCursor
+            Cursor = _annotations.CanResizeAt(point, _lockedSelection) ? Cursors.SizeNWSE
+                : _annotations.CanRotateAt(point, _lockedSelection) ? RotationCursor
                 : _lockedSelection.Contains(point) && _annotations.CanMoveAt(point) ? Cursors.SizeAll
                 : _annotationToolbar.SelectedTool == AnnotationTool.Text ? Cursors.IBeam : Cursors.Cross;
         }
@@ -680,6 +697,7 @@ namespace MiniSnip
         {
             UpdateAnnotationCursor(PointToClient(System.Windows.Forms.Cursor.Position));
             _annotationToolbar.CanUndo = _annotations.CanUndo || _annotations.HasPendingCurve;
+            _annotationToolbar.CanFormatText = HasTextEditor || _annotations.HasSelectedText;
             Invalidate(_lockedSelection);
 
             string hint = null;

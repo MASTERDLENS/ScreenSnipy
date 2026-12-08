@@ -26,6 +26,7 @@ namespace MiniSnip.Tests
             Run("Lines and text are exported and undone in order", TestLineAndTextExport);
             Run("All annotation types can be dragged, cancelled and undone", TestMoveAnnotations);
             Run("Rotation, stroke widths, and undo survive export", TestRotateAndWidth);
+            Run("Text resize, formatting, and annotation deletion are undoable", TestTextFormattingAndDelete);
             Run("Lines are grouped and Text is a separate tool", TestMarkupToolbar);
             Run("Extract dispatches independently of the annotation tool", TestExtractButton);
             Run("Recording menu selects the requested audio source", TestRecordingAudioMenu);
@@ -179,6 +180,50 @@ namespace MiniSnip.Tests
                 }
                 AssertTrue(buttonNames.IsSupersetOf(requiredButtons), "A requested toolbar control is missing.");
             }
+        }
+
+        private static void TestTextFormattingAndDelete()
+        {
+            var marks = new AnnotationLayer();
+            var crop = new Rectangle(0, 0, 160, 120);
+            var grip = new Point(90, 50);
+            marks.AddText(Color.Red, new Rectangle(30, 20, 60, 30), "Text");
+            AssertTrue(marks.TryBeginResize(grip, crop), "Text bottom corner should resize.");
+            marks.EndMove(new Point(125, 76));
+            AssertTrue(marks.CanMoveAt(new Point(120, 70)), "Blank space in the enlarged text box should be selectable.");
+            marks.Undo();
+            AssertTrue(!marks.CanMoveAt(new Point(120, 70)), "Undo should restore the original box size.");
+
+            using (Font original = marks.SelectedTextFont())
+            using (var styled = new Font(original.FontFamily, 18, FontStyle.Bold))
+            {
+                marks.SetSelectedTextFont(styled);
+                using (Font actual = marks.SelectedTextFont())
+                {
+                    AssertEqual(FontStyle.Bold, actual.Style);
+                    AssertEqual(18f, actual.SizeInPoints);
+                }
+                marks.Undo();
+                using (Font actual = marks.SelectedTextFont())
+                {
+                    AssertEqual(original.Style, actual.Style);
+                    AssertEqual(original.SizeInPoints, actual.SizeInPoints);
+                }
+            }
+
+            marks.SetSelectedTextColor(Color.Blue);
+            marks.Begin(AnnotationTool.Line, Color.Green, new Point(10, 95));
+            marks.End(new Point(100, 95));
+            AssertTrue(marks.TryBeginMove(new Point(40, 30)), "An older text mark should be selectable.");
+            marks.EndMove(new Point(40, 30));
+            AssertTrue(marks.DeleteSelected(), "The selected text should be deleted.");
+            AssertTrue(!marks.CanMoveAt(new Point(40, 30)), "Deleted text must no longer be selectable.");
+            AssertTrue(marks.CanMoveAt(new Point(40, 95)), "Deleting text must preserve the newer line.");
+            marks.Undo();
+            AssertTrue(marks.CanMoveAt(new Point(40, 30)), "Undo should restore the deleted text.");
+            AssertTrue(marks.TryBeginMove(new Point(40, 95)), "The line should be selectable.");
+            marks.EndMove(new Point(40, 95));
+            AssertTrue(marks.DeleteSelected(), "The selected line should also be deletable.");
         }
 
         private static void TestRotateAndWidth()

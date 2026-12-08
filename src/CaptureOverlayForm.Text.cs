@@ -35,8 +35,7 @@ namespace MiniSnip
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = _textEditorFont,
                 ForeColor = color,
-                BackColor = color.R * 299 + color.G * 587 + color.B * 114 > 145000
-                    ? Color.FromArgb(29, 40, 53) : SystemColors.Window,
+                BackColor = TextEditorBackground(color),
                 Cursor = Cursors.IBeam
             };
 
@@ -54,6 +53,60 @@ namespace MiniSnip
             _textEditor.BringToFront();
             _annotationToolbar.BringToFront();
             _textEditor.Focus();
+            _annotationToolbar.CanFormatText = true;
+        }
+
+        private static Color TextEditorBackground(Color color)
+        {
+            return color.R * 299 + color.G * 587 + color.B * 114 > 145000
+                ? Color.FromArgb(29, 40, 53) : SystemColors.Window;
+        }
+
+        private void ApplyTextColor()
+        {
+            Color color = _annotationToolbar.SelectedColor;
+            if (HasTextEditor)
+            {
+                _textEditor.ForeColor = color;
+                _textEditor.BackColor = TextEditorBackground(color);
+                _textEditor.Focus();
+            }
+            else
+            {
+                _annotations.SetSelectedTextColor(color);
+            }
+            UpdateAnnotationUi();
+        }
+
+        private void ChooseTextFont()
+        {
+            if (!HasTextEditor && !_annotations.HasSelectedText) { return; }
+            using (Font current = HasTextEditor ? (Font)_textEditorFont.Clone() : _annotations.SelectedTextFont())
+            using (var dialog = new FontDialog { Font = current, FontMustExist = true, MinSize = 6, MaxSize = 144 })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    if (HasTextEditor) { _textEditor.Focus(); }
+                    return;
+                }
+                using (Font font = dialog.Font)
+                {
+                    if (HasTextEditor)
+                    {
+                        Font previous = _textEditorFont;
+                        _textEditorFont = (Font)font.Clone();
+                        _textEditor.Font = _textEditorFont;
+                        previous.Dispose();
+                        GrowTextEditor(_textEditorFont.Height + 6);
+                        _textEditor.Focus();
+                    }
+                    else
+                    {
+                        _annotations.SetSelectedTextFont(font);
+                    }
+                }
+            }
+            UpdateAnnotationUi();
         }
 
         private void OnTextEditorKeyDown(object sender, KeyEventArgs eventArgs)
@@ -98,7 +151,7 @@ namespace MiniSnip
             {
                 bounds.Inflate(-2, -2);
             }
-            _annotations.AddText(editor.ForeColor, bounds, editor.Text);
+            _annotations.AddText(editor.ForeColor, bounds, editor.Text, _textEditorFont);
             CancelTextEditor();
             _annotationToolbar.CanUndo = _annotations.CanUndo;
         }
@@ -116,6 +169,7 @@ namespace MiniSnip
             editor.Dispose();
             _textEditorFont.Dispose();
             _textEditorFont = null;
+            _annotationToolbar.CanFormatText = _annotations.HasSelectedText;
             Invalidate(bounds);
         }
     }
