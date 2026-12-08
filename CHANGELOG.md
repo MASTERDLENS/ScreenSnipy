@@ -5,6 +5,10 @@ Notable SCREENSNIPY changes and the MiniSnipy and MiniSnip release history are d
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## ScreenSnipy 1.0.1
+
+- Drag existing screenshot annotations to reposition them. Undo restores the previous position.
+
 ## ScreenSnipy 1.0
 
 - Public release with screenshots, annotations, offline OCR, screen recording, configurable tray shortcuts, and an uninstaller.

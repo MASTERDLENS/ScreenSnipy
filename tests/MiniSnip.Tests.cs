@@ -24,6 +24,7 @@ namespace MiniSnip.Tests
             Run("Completing a selection keeps the annotation toolbar open", TestSelectionOpensEditor);
             Run("PNG includes annotations inside the crop", TestAnnotationExport);
             Run("Lines and text are exported and undone in order", TestLineAndTextExport);
+            Run("All annotation types can be dragged, cancelled and undone", TestMoveAnnotations);
             Run("Lines are grouped and Text is a separate tool", TestMarkupToolbar);
             Run("Extract dispatches independently of the annotation tool", TestExtractButton);
             Run("Recording menu selects the requested audio source", TestRecordingAudioMenu);
@@ -176,6 +177,59 @@ namespace MiniSnip.Tests
                     buttonNames.Add(item.AccessibleName);
                 }
                 AssertTrue(buttonNames.IsSupersetOf(requiredButtons), "A requested toolbar control is missing.");
+            }
+        }
+
+        private static void TestMoveAnnotations()
+        {
+            AnnotationTool[] tools = { AnnotationTool.Rectangle, AnnotationTool.Ellipse, AnnotationTool.Line,
+                AnnotationTool.Arrow, AnnotationTool.Curve, AnnotationTool.Pen, AnnotationTool.Text };
+            using (Bitmap screen = new Bitmap(160, 100))
+            {
+                foreach (AnnotationTool tool in tools)
+                {
+                    var marks = new AnnotationLayer();
+                    Point grab = new Point(30, 20);
+                    if (tool == AnnotationTool.Text)
+                    {
+                        marks.AddText(Color.Red, new Rectangle(21, 12, 50, 27), "Test");
+                        grab = new Point(27, 23);
+                    }
+                    else
+                    {
+                        marks.Begin(tool, Color.Red, new Point(20, 20));
+                        marks.End(new Point(55, tool == AnnotationTool.Rectangle || tool == AnnotationTool.Ellipse ? 45 : 20));
+                        if (tool == AnnotationTool.Curve) { marks.CommitCurve(new Point(38, 32)); grab = new Point(38, 32); }
+                        if (tool == AnnotationTool.Ellipse) { grab = new Point(38, 20); }
+                    }
+
+                    Rectangle crop = new Rectangle(0, 0, 160, 100);
+                    using (Bitmap original = CaptureOverlayForm.RenderScreenshot(screen, crop, marks))
+                    {
+                        AssertTrue(marks.TryBeginMove(grab), "Could not grab " + tool);
+                        marks.MoveTo(new Point(grab.X + 65, grab.Y + 10));
+                        marks.Cancel();
+                        AssertTrue(marks.TryBeginMove(grab), "Cancel did not restore " + tool);
+                        Point target = new Point(grab.X + 65, grab.Y + 10);
+                        marks.EndMove(target);
+                        AssertTrue(!marks.TryBeginMove(grab), "Original location still contains " + tool);
+                        AssertTrue(marks.TryBeginMove(target), "New location does not contain " + tool);
+                        marks.Cancel();
+                        marks.Undo();
+                        using (Bitmap restored = CaptureOverlayForm.RenderScreenshot(screen, crop, marks))
+                        {
+                            for (int y = 0; y < crop.Height; y++)
+                            {
+                                for (int x = 0; x < crop.Width; x++)
+                                {
+                                    AssertEqual(original.GetPixel(x, y), restored.GetPixel(x, y));
+                                }
+                            }
+                        }
+                        marks.Undo();
+                        AssertTrue(!marks.CanUndo, "Undo did not remove the original mark.");
+                    }
+                }
             }
         }
 

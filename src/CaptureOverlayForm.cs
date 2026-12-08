@@ -248,6 +248,11 @@ namespace MiniSnip
                     _annotations.CommitCurve(eventArgs.Location);
                     UpdateAnnotationUi();
                 }
+                else if (_annotations.TryBeginMove(eventArgs.Location))
+                {
+                    Capture = true;
+                    Cursor = Cursors.SizeAll;
+                }
                 else if (_annotationToolbar.SelectedTool == AnnotationTool.Text)
                 {
                     OpenTextEditor(eventArgs.Location);
@@ -274,7 +279,12 @@ namespace MiniSnip
 
             if (!_lockedSelection.IsEmpty)
             {
-                if (_annotations.IsDrawing)
+                if (_annotations.IsMoving)
+                {
+                    _annotations.MoveTo(ClampToSelection(eventArgs.Location));
+                    Invalidate(_lockedSelection);
+                }
+                else if (_annotations.IsDrawing)
                 {
                     _annotations.Extend(ClampToSelection(eventArgs.Location));
                     Invalidate(_lockedSelection);
@@ -335,7 +345,13 @@ namespace MiniSnip
 
             if (!_lockedSelection.IsEmpty)
             {
-                if (_annotations.IsDrawing)
+                if (_annotations.IsMoving)
+                {
+                    _annotations.EndMove(ClampToSelection(eventArgs.Location));
+                    Capture = false;
+                    UpdateAnnotationUi();
+                }
+                else if (_annotations.IsDrawing)
                 {
                     _annotations.End(ClampToSelection(eventArgs.Location));
                     Capture = false;
@@ -380,7 +396,7 @@ namespace MiniSnip
         protected override void OnMouseCaptureChanged(EventArgs eventArgs)
         {
             base.OnMouseCaptureChanged(eventArgs);
-            if (!Capture && _annotations.IsDrawing)
+            if (!Capture && (_annotations.IsDrawing || _annotations.IsMoving))
             {
                 _annotations.Cancel();
                 UpdateAnnotationUi();
@@ -514,7 +530,6 @@ namespace MiniSnip
             {
                 CommitTextEditor();
                 _annotations.Cancel();
-                Cursor = _annotationToolbar.SelectedTool == AnnotationTool.Text ? Cursors.IBeam : Cursors.Cross;
                 UpdateAnnotationUi();
             };
             _annotationToolbar.UndoRequested += delegate { UndoAnnotation(); };
@@ -558,7 +573,7 @@ namespace MiniSnip
 
         private void UndoAnnotation()
         {
-            bool preview = _annotations.IsDrawing || _annotations.HasPendingCurve;
+            bool preview = _annotations.IsMoving || _annotations.IsDrawing || _annotations.HasPendingCurve;
             CommitTextEditor();
             if (preview)
             {
@@ -577,7 +592,7 @@ namespace MiniSnip
             {
                 CancelTextEditor();
             }
-            else if (_annotations.IsDrawing || _annotations.HasPendingCurve)
+            else if (_annotations.IsMoving || _annotations.IsDrawing || _annotations.HasPendingCurve)
             {
                 _annotations.Cancel();
                 Capture = false;
@@ -591,6 +606,7 @@ namespace MiniSnip
 
         private void UpdateAnnotationUi()
         {
+            Cursor = _annotationToolbar.SelectedTool == AnnotationTool.Text ? Cursors.IBeam : Cursors.Cross;
             _annotationToolbar.CanUndo = _annotations.CanUndo || _annotations.HasPendingCurve;
             Invalidate(_lockedSelection);
 

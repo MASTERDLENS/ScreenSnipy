@@ -18,7 +18,11 @@ namespace MiniSnip
 
     internal sealed class AnnotationLayer
     {
-        private readonly List<Action<Graphics>> _marks = new List<Action<Graphics>>();
+        private readonly List<Mark> _marks = new List<Mark>();
+        private readonly Stack<Action> _undo = new Stack<Action>();
+        private Mark _movingMark;
+        private Point _grabPoint;
+        private Point _originalOffset;
         private Stroke _activeStroke;
         private Stroke _pendingCurve;
 
@@ -34,7 +38,76 @@ namespace MiniSnip
 
         internal bool CanUndo
         {
-            get { return _marks.Count > 0; }
+            get { return _undo.Count > 0; }
+        }
+
+        internal bool IsMoving
+        {
+            get { return _movingMark != null; }
+        }
+
+        internal bool TryBeginMove(Point point)
+        {
+            if (_marks.Count == 0)
+            {
+                return false;
+            }
+
+            // Hit-test the same painted pixels used for export, including arrowheads and text.
+            const int radius = 6;
+            const int size = radius * 2 + 1;
+            using (var sample = new Bitmap(size, size))
+            using (Graphics graphics = Graphics.FromImage(sample))
+            {
+                graphics.TranslateTransform(radius - point.X, radius - point.Y);
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                for (int index = _marks.Count - 1; index >= 0; index--)
+                {
+                    Mark mark = _marks[index];
+                    graphics.Clear(Color.Transparent);
+                    mark.Draw(graphics);
+                    for (int y = 0; y < size; y++)
+                    {
+                        for (int x = 0; x < size; x++)
+                        {
+                            int dx = x - radius;
+                            int dy = y - radius;
+                            if (dx * dx + dy * dy <= radius * radius && sample.GetPixel(x, y).A > 32)
+                            {
+                                _movingMark = mark;
+                                _grabPoint = point;
+                                _originalOffset = mark.Offset;
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        internal void MoveTo(Point point)
+        {
+            _movingMark.Offset = new Point(_originalOffset.X + point.X - _grabPoint.X,
+                _originalOffset.Y + point.Y - _grabPoint.Y);
+        }
+
+        internal void EndMove(Point point)
+        {
+            MoveTo(point);
+            Mark mark = _movingMark;
+            Point previous = _originalOffset;
+            if (mark.Offset != previous)
+            {
+                _undo.Push(delegate { mark.Offset = previous; });
+            }
+            _movingMark = null;
+        }
+
+        private void AddMark(Action<Graphics> draw)
+        {
+            _marks.Add(new Mark(draw));
+            _undo.Push(delegate { _marks.RemoveAt(_marks.Count - 1); });
         }
 
         internal static Font CreateTextFont()
@@ -72,7 +145,7 @@ namespace MiniSnip
                 }
                 else
                 {
-                    _marks.Add(_activeStroke.Draw);
+                    AddMark(_activeStroke.Draw);
                 }
             }
 
@@ -92,7 +165,7 @@ namespace MiniSnip
             if (_pendingCurve != null)
             {
                 _pendingCurve.Bend = point;
-                _marks.Add(_pendingCurve.Draw);
+                AddMark(_pendingCurve.Draw);
                 _pendingCurve = null;
             }
         }
@@ -104,7 +177,7 @@ namespace MiniSnip
                 return;
             }
 
-            _marks.Add(delegate(Graphics graphics)
+            AddMark(delegate(Graphics graphics)
             {
                 using (Font font = CreateTextFont())
                 using (SolidBrush brush = new SolidBrush(color))
@@ -116,6 +189,11 @@ namespace MiniSnip
 
         internal void Cancel()
         {
+            if (_movingMark != null)
+            {
+                _movingMark.Offset = _originalOffset;
+                _movingMark = null;
+            }
             _activeStroke = null;
             _pendingCurve = null;
         }
@@ -124,7 +202,7 @@ namespace MiniSnip
         {
             if (CanUndo)
             {
-                _marks.RemoveAt(_marks.Count - 1);
+                _undo.Pop()();
             }
         }
 
@@ -139,9 +217,9 @@ namespace MiniSnip
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             try
             {
-                foreach (Action<Graphics> draw in _marks)
+                foreach (Mark mark in _marks)
                 {
-                    draw(graphics);
+                    mark.Draw(graphics);
                 }
 
                 if (_activeStroke != null)
@@ -157,6 +235,36 @@ namespace MiniSnip
             finally
             {
                 graphics.SmoothingMode = previousMode;
+            }
+        }
+
+        private sealed class Mark
+        {
+            private readonly Action<Graphics> _draw;
+            internal Point Offset { get; set; }
+
+            internal Mark(Action<Graphics> draw)
+            {
+                _draw = draw;
+            }
+
+            internal void Draw(Graphics graphics)
+            {
+                if (Offset.IsEmpty)
+                {
+                    _draw(graphics);
+                    return;
+                }
+                GraphicsState saved = graphics.Save();
+                try
+                {
+                    graphics.TranslateTransform(Offset.X, Offset.Y);
+                    _draw(graphics);
+                }
+                finally
+                {
+                    graphics.Restore(saved);
+                }
             }
         }
 
