@@ -4,7 +4,9 @@
 
 **The lightest all-in-one screenshot tool.**
 
-[![下载简体中文版](https://img.shields.io/badge/Download-简体中文版-1769d2?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0/SCREENSNIPY-v1.0-windows-x64-zh.zip) [![Download English](https://img.shields.io/badge/Download-English-253851?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0/SCREENSNIPY-v1.0-windows-x64-en.zip)
+![ScreenSnipy Logo](docs/assets/screensnipy-social.png)
+
+[![下载简体中文版](https://img.shields.io/badge/Download-简体中文版-1769d2?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.3/SCREENSNIPY-v1.0.3-windows-x64-zh.zip) [![Download English](https://img.shields.io/badge/Download-English-253851?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.3/SCREENSNIPY-v1.0.3-windows-x64-en.zip)
 
 ![15 秒演示：框选报错区域、画箭头并提取文字](docs/assets/screensnipy-demo.gif)
 
@@ -16,8 +18,8 @@ SCREENSNIPY is a Windows tool for screenshot annotation and screen recording wit
 
 ## 下载 / Downloads
 
-- [简体中文版](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0/SCREENSNIPY-v1.0-windows-x64-zh.zip) · 解压整个 ZIP 后运行 `SCREENSNIPY.exe`。
-- [English edition](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0/SCREENSNIPY-v1.0-windows-x64-en.zip) · Extract the entire ZIP, then run `SCREENSNIPY-English.exe`.
+- [简体中文版](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.3/SCREENSNIPY-v1.0.3-windows-x64-zh.zip) · 解压整个 ZIP 后运行 `SCREENSNIPY.exe`。
+- [English edition](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0.3/SCREENSNIPY-v1.0.3-windows-x64-en.zip) · Extract the entire ZIP, then run `SCREENSNIPY-English.exe`.
 
 程序启动后，SCREENSNIPY 图标会出现在 Windows 通知区域，包括任务栏箭头展开的隐藏图标区。右击图标可调整截图或录屏快捷键、选择默认保存目录、设置开机启动或退出。切换语言版本前，请从托盘退出正在运行的版本。
 
@@ -33,7 +35,7 @@ When SCREENSNIPY starts, its icon appears in the Windows notification area, whic
 | 矩形、椭圆、画笔 / Rectangle, Ellipse, Pen | 标注截图 / Annotate the screenshot |
 | 线条 / Lines | 选择箭头、直线或曲线。画曲线时，拖出两端后移动鼠标，单击确定弯曲位置 / Choose Arrow, Straight line or Curve. For a curve, drag between its ends, move to bend it, then click to confirm |
 | 粗细 / Width | 选择 1、3、6 px 或输入 1–30 px / Choose 1, 3 or 6 px, or enter 1–30 px |
-| 移动和旋转 / Move and rotate | 拖动已有标注可移动。选中后拖动圆形手柄可旋转 / Drag an existing mark to move it. Select it and drag the circular handle to rotate |
+| 移动和旋转 / Move and rotate | 拖动已有标注可移动。选中后拖动旋转手柄可旋转 / Drag an existing mark to move it. Select it and drag the rotation handle to rotate |
 | 文本 / Text | 单击选区输入文字。`Enter` 换行，`Ctrl + Enter` 确认，`Esc` 取消输入 / Click in the selection to type. Use `Enter` for a new line, `Ctrl + Enter` to confirm and `Esc` to cancel |
 | 提取文字 / Extract | 识别选区原图中的文字，在结果窗口检查、编辑或复制 / Recognize text in the original selection, then review, edit or copy it in the result window |
 | `Ctrl + Z` / `Ctrl + C` / `Ctrl + S` | 撤销标注、复制截图、保存 PNG / Undo a mark, copy the screenshot or save a PNG |
