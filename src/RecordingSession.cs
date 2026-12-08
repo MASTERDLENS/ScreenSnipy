@@ -12,7 +12,8 @@ namespace MiniSnip
     {
         System,
         Microphone,
-        SystemAndMicrophone
+        SystemAndMicrophone,
+        None
     }
 
     internal sealed class RecordingFailedEventArgs : EventArgs
@@ -35,8 +36,6 @@ namespace MiniSnip
         private readonly object _completionLock = new object();
 
         private Recorder _recorder;
-        private volatile bool _hasAudioSignal;
-        private volatile bool _allAudioSourcesObserved;
         private bool _disposed;
         private bool _finished;
         private bool _keepTemporaryRecording;
@@ -68,7 +67,6 @@ namespace MiniSnip
             _recorder = Recorder.CreateRecorder(CreateOptions());
             _recorder.OnRecordingComplete += OnRecordingComplete;
             _recorder.OnRecordingFailed += OnRecordingFailed;
-            _recorder.OnAudioPacketRecorded += OnAudioPacketRecorded;
             _recorder.Record(_temporaryPath);
         }
 
@@ -138,13 +136,15 @@ namespace MiniSnip
                     Encoder = new H264VideoEncoder(),
                     IsMp4FastStartEnabled = true
                 },
-                AudioOptions = new AudioOptions
-                {
-                    IsAudioEnabled = true,
-                    Channels = AudioChannels.Stereo,
-                    Bitrate = AudioBitrate.bitrate_128kbps,
-                    AudioSources = GetAudioSources()
-                }
+                AudioOptions = _audio == RecordingAudio.None
+                    ? new AudioOptions { IsAudioEnabled = false }
+                    : new AudioOptions
+                    {
+                        IsAudioEnabled = true,
+                        Channels = AudioChannels.Stereo,
+                        Bitrate = AudioBitrate.bitrate_128kbps,
+                        AudioSources = GetAudioSources()
+                    }
             };
         }
 
@@ -178,23 +178,6 @@ namespace MiniSnip
                 throw new ArgumentOutOfRangeException("audio");
             }
             return devices;
-        }
-
-        private void OnAudioPacketRecorded(object sender, AudioDataRecordedEventArgs args)
-        {
-            // The library reports active sources and the peak of the PCM mix even with raw audio previews disabled.
-            if (args.AudioData == null)
-            {
-                return;
-            }
-            if (args.AudioData.Sources.Count == (_audio == RecordingAudio.SystemAndMicrophone ? 2 : 1))
-            {
-                _allAudioSourcesObserved = true;
-            }
-            if (args.AudioData.Gain > 0)
-            {
-                _hasAudioSignal = true;
-            }
         }
 
         private void OnRecordingComplete(object sender, RecordingCompleteEventArgs args)
@@ -249,17 +232,6 @@ namespace MiniSnip
 
         private string SaveCompletedRecording()
         {
-            if (!_allAudioSourcesObserved)
-            {
-                return UiText.Choose("无法从所有已选音源录音。请检查 Windows 声音设置和麦克风权限。",
-                    "Could not capture all selected audio sources. Check Windows sound settings and microphone access.");
-            }
-            if (!_hasAudioSignal)
-            {
-                return UiText.Choose("没有检测到声音。请检查音源并在录屏期间播放声音或对麦克风讲话。",
-                    "No sound was detected. Check the selected source and play sound or speak into the microphone while recording.");
-            }
-
             try
             {
                 var temporaryFile = new FileInfo(_temporaryPath);

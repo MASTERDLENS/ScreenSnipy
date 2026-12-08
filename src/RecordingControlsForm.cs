@@ -14,6 +14,7 @@ namespace MiniSnip
         private readonly Timer _timer;
         private readonly Stopwatch _elapsed = new Stopwatch();
         private RecordingSession _session;
+        private RecordingRegionForm _regionOutline;
         private bool _finished;
         private bool _stopWhenStarted;
 
@@ -62,6 +63,11 @@ namespace MiniSnip
             Rectangle workArea = Screen.FromRectangle(_region).WorkingArea;
             Size size = GetPreferredSize(Size.Empty);
             Location = new Point(Math.Max(workArea.Left, workArea.Right - size.Width - 12), workArea.Top + 12);
+        }
+
+        protected override bool ShowWithoutActivation
+        {
+            get { return true; }
         }
 
         protected override void OnShown(EventArgs eventArgs)
@@ -116,6 +122,7 @@ namespace MiniSnip
             if (disposing)
             {
                 _timer.Dispose();
+                CloseRegionOutline();
                 if (_session != null)
                 {
                     _session.Dispose();
@@ -128,6 +135,8 @@ namespace MiniSnip
         {
             try
             {
+                _regionOutline = new RecordingRegionForm(_region);
+                _regionOutline.Show();
                 NativeMethods.DwmFlush();
                 _session = new RecordingSession(_region, OutputPath, _audio);
                 _session.Completed += delegate { QueueCompletion(null); };
@@ -176,6 +185,7 @@ namespace MiniSnip
 
             _finished = true;
             _timer.Stop();
+            CloseRegionOutline();
             Saved = failure == null;
             if (!Saved)
             {
@@ -183,6 +193,15 @@ namespace MiniSnip
                     UiText.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             Close();
+        }
+
+        private void CloseRegionOutline()
+        {
+            if (_regionOutline != null)
+            {
+                _regionOutline.Dispose();
+                _regionOutline = null;
+            }
         }
     }
 }

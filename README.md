@@ -21,13 +21,13 @@ Both editions use `Alt + W`. To switch editions, first select **Exit** in the tr
 | 拖动、按住 `Shift` 拖动或单击高亮窗口 / Drag, Shift-drag or click a highlighted window | 选择区域、正方形或窗口 / Select an area, square or window |
 | 矩形、椭圆、画笔 / Rectangle, Ellipse, Pen | 标注截图 / Annotate the screenshot |
 | `Ctrl + Z` / `Ctrl + C` / `Ctrl + S` | 撤销标注、复制截图、保存 PNG / Undo a mark, copy the screenshot or save a PNG |
-| 录屏 / Record | 选择电脑声音、麦克风或两者，选定保存路径后开始录制 / Choose system audio, microphone or both, and choose a path to start recording |
-| 停止并保存 / Stop and save | 结束录制并保存有声 MP4 / Finish and save an MP4 with sound |
+| 录屏 / Record | 选择电脑声音、麦克风、两者或无音频，选定保存路径后开始录制 / Choose system audio, microphone, both or video only, and choose a path to start recording |
+| 停止并保存 / Stop and save | 结束录制并保存 MP4 / Finish and save an MP4 |
 | `Esc` | 关闭截图选择界面 / Close the capture overlay |
 
-录屏框选范围须在同一台显示器内。录制期间可按 `Alt + W` 回到停止面板。要录入音频，请在录制期间播放电脑声音或对麦克风讲话。程序检测不到声音时会提示检查音源。
+录屏框选范围须在同一台显示器内。录制时会保留选区边框，框内页面可以继续操作。按 `Alt + W` 可回到停止面板。静音也会正常保存 MP4。选择「无音频」时，MP4 只包含画面。
 
-Choose an area on one display for recording. While recording, press `Alt + W` to focus the recording controls. Play audio or speak into your microphone during the recording. If no sound is detected, the app asks you to check the audio source.
+Choose an area on one display. The recording outline stays visible while you work inside it. Press `Alt + W` to focus the controls. Recordings still save when the selected source is silent. Choose **None (video only)** to omit the audio track.
 
 ## 来源与致谢 / Source and credits
 

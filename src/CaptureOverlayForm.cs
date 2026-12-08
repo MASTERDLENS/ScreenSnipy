@@ -570,7 +570,7 @@ namespace MiniSnip
             string path;
             using (SaveFileDialog dialog = new SaveFileDialog())
             {
-                dialog.Title = UiText.Choose("保存有声录屏", "Save recording with audio");
+                dialog.Title = UiText.Choose("保存录屏", "Save recording");
                 dialog.Filter = UiText.Choose("MP4 视频 (*.mp4)|*.mp4", "MP4 video (*.mp4)|*.mp4");
                 dialog.DefaultExt = "mp4";
                 dialog.AddExtension = true;

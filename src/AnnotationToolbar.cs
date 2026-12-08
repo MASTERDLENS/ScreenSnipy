@@ -112,12 +112,13 @@ namespace MiniSnip
                 AccessibleName = recordLabel,
                 ForeColor = Foreground,
                 AutoToolTip = false,
-                ToolTipText = UiText.Choose("选择音源并录制 MP4", "Choose an audio source and record MP4")
+                ToolTipText = UiText.Choose("选择音频选项并录制 MP4", "Choose audio options and record MP4")
             };
             recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("电脑声音", "System audio"), RecordingAudio.System));
             recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("麦克风", "Microphone"), RecordingAudio.Microphone));
             recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("电脑声音和麦克风", "System audio and microphone"),
                 RecordingAudio.SystemAndMicrophone));
+            recordButton.DropDownItems.Add(RecordingChoice(UiText.Choose("无音频", "None (video only)"), RecordingAudio.None));
             Items.Add(recordButton);
 
             ToolStripButton cancelButton = CreateButton(UiText.Choose("取消", "Cancel"), UiText.Choose("关闭截图 (Esc)", "Cancel capture (Esc)"));

@@ -190,7 +190,7 @@ namespace MiniSnip.Tests
                 }
 
                 AssertTrue(record != null, "The toolbar should offer recording.");
-                RecordingAudio[] expected = { RecordingAudio.System, RecordingAudio.Microphone, RecordingAudio.SystemAndMicrophone };
+                RecordingAudio[] expected = { RecordingAudio.System, RecordingAudio.Microphone, RecordingAudio.SystemAndMicrophone, RecordingAudio.None };
                 AssertEqual(expected.Length, record.DropDownItems.Count);
                 List<RecordingAudio> selections = new List<RecordingAudio>();
                 toolbar.RecordingRequested += selections.Add;
