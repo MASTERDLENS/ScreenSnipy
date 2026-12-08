@@ -5,7 +5,11 @@ Notable SCREENSNIPY changes and the MiniSnipy and MiniSnip release history are d
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## 2.0.4
+## ScreenSnipy 1.0
+
+- Public release with screenshots, annotations, offline OCR, screen recording, configurable tray shortcuts, and an uninstaller.
+
+## Internal development 2.0.4
 
 - Add offline text extraction from the selected screenshot area, with a review and copy dialog.
 

@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 [xml]$manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot "app.manifest") -Raw
-$version = ([version]$manifest.assembly.assemblyIdentity.version).ToString(3)
+$version = ([version]$manifest.assembly.assemblyIdentity.version).ToString(3) -replace '\.0$', ''
 
 & (Join-Path $PSScriptRoot "build.ps1")
 & (Join-Path $PSScriptRoot "build.ps1") -English

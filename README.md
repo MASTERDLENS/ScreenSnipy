@@ -6,8 +6,8 @@ SCREENSNIPY is a Windows tool for screenshot annotation and screen recording wit
 
 ## 下载 / Downloads
 
-- [简体中文版](https://github.com/MASTERDLENS/MiniSnipy/releases/tag/screensnipy-v2.0.0-zh) · 解压整个 ZIP 后运行 `SCREENSNIPY.exe`。
-- [English edition](https://github.com/MASTERDLENS/MiniSnipy/releases/tag/screensnipy-v2.0.0-en) · Extract the entire ZIP, then run `SCREENSNIPY-English.exe`.
+- [简体中文版](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0/SCREENSNIPY-v1.0-windows-x64-zh.zip) · 解压整个 ZIP 后运行 `SCREENSNIPY.exe`。
+- [English edition](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0/SCREENSNIPY-v1.0-windows-x64-en.zip) · Extract the entire ZIP, then run `SCREENSNIPY-English.exe`.
 
 程序启动后，SCREENSNIPY 图标会出现在 Windows 通知区域，包括任务栏箭头展开的隐藏图标区。右击图标可调整截图或录屏快捷键、选择默认保存目录、设置开机启动或退出。切换语言版本前，请从托盘退出正在运行的版本。
 
