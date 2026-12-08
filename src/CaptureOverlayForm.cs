@@ -197,7 +197,8 @@ namespace MiniSnip
                     GraphicsState state = graphics.Save();
                     graphics.SetClip(selection, CombineMode.Intersect);
                     _annotations.Draw(graphics);
-                    _annotations.DrawSelection(graphics, selection);
+                    if (HasTextEditor) { DrawTextEditorFrame(graphics); }
+                    else { _annotations.DrawSelection(graphics, selection); }
                     graphics.Restore(state);
                 }
                 else if (Intersects(paintScans, GetSelectionLabelBounds(selection, IsSquareSelectionActive())))
@@ -240,7 +241,15 @@ namespace MiniSnip
 
             if (!_lockedSelection.IsEmpty)
             {
-                CommitTextEditor();
+                if (HasTextEditor)
+                {
+                    if (!TryBeginTextDrag(eventArgs.Location))
+                    {
+                        CommitTextEditor();
+                        UpdateAnnotationUi();
+                    }
+                    return;
+                }
                 if (!_lockedSelection.Contains(eventArgs.Location))
                 {
                     return;
@@ -250,10 +259,14 @@ namespace MiniSnip
                     _annotations.CommitCurve(eventArgs.Location);
                     UpdateAnnotationUi();
                 }
+                else if (eventArgs.Clicks == 2 && ReopenTextEditor(eventArgs.Location))
+                {
+                    return;
+                }
                 else if (_annotations.TryBeginResize(eventArgs.Location, _lockedSelection))
                 {
                     Capture = true;
-                    Cursor = Cursors.SizeNWSE;
+                    Cursor = ResizeCursor(_annotations.ResizeCornerAt(eventArgs.Location, _lockedSelection));
                 }
                 else if (_annotations.TryBeginRotate(eventArgs.Location, _lockedSelection))
                 {
@@ -293,7 +306,11 @@ namespace MiniSnip
 
             if (!_lockedSelection.IsEmpty)
             {
-                if (_annotations.IsMoving)
+                if (_draggingText)
+                {
+                    DragTextEditor(eventArgs.Location);
+                }
+                else if (_annotations.IsMoving)
                 {
                     _annotations.MoveTo(_annotations.IsRotating ? eventArgs.Location : ClampToSelection(eventArgs.Location));
                     Invalidate(_lockedSelection);
@@ -363,7 +380,15 @@ namespace MiniSnip
 
             if (!_lockedSelection.IsEmpty)
             {
-                if (_annotations.IsMoving)
+                if (_draggingText)
+                {
+                    DragTextEditor(eventArgs.Location);
+                    _draggingText = false;
+                    Capture = false;
+                    _textEditor.Focus();
+                    UpdateAnnotationUi();
+                }
+                else if (_annotations.IsMoving)
                 {
                     _annotations.EndMove(_annotations.IsRotating ? eventArgs.Location : ClampToSelection(eventArgs.Location));
                     Capture = false;
@@ -414,6 +439,7 @@ namespace MiniSnip
         protected override void OnMouseCaptureChanged(EventArgs eventArgs)
         {
             base.OnMouseCaptureChanged(eventArgs);
+            if (!Capture) { _draggingText = false; }
             if (!Capture && (_annotations.IsDrawing || _annotations.IsMoving))
             {
                 _annotations.Cancel();
@@ -687,7 +713,14 @@ namespace MiniSnip
 
         private void UpdateAnnotationCursor(Point point)
         {
-            Cursor = _annotations.CanResizeAt(point, _lockedSelection) ? Cursors.SizeNWSE
+            Point corner;
+            if (HasTextEditor)
+            {
+                Cursor = TextEditorCursor(point, out corner) ?? Cursors.Default;
+                return;
+            }
+            corner = _annotations.ResizeCornerAt(point, _lockedSelection);
+            Cursor = !corner.IsEmpty ? ResizeCursor(corner)
                 : _annotations.CanRotateAt(point, _lockedSelection) ? RotationCursor
                 : _lockedSelection.Contains(point) && _annotations.CanMoveAt(point) ? Cursors.SizeAll
                 : _annotationToolbar.SelectedTool == AnnotationTool.Text ? Cursors.IBeam : Cursors.Cross;
@@ -709,7 +742,7 @@ namespace MiniSnip
             }
             else if (_annotationToolbar.SelectedTool == AnnotationTool.Text)
             {
-                hint = UiText.Choose("单击输入文本，Ctrl+Enter 确认", "Click to add text, then press Ctrl+Enter");
+                hint = UiText.Choose("单击输入，点框外确认，双击重编", "Click to type, click outside to confirm, double-click to edit");
             }
 
             if (hint != _annotationHint)

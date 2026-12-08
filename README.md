@@ -36,7 +36,7 @@ When SCREENSNIPY starts, its icon appears in the Windows notification area, whic
 | 线条 / Lines | 选择箭头、直线或曲线。画曲线时，拖出两端后移动鼠标，单击确定弯曲位置 / Choose Arrow, Straight line or Curve. For a curve, drag between its ends, move to bend it, then click to confirm |
 | 粗细 / Width | 选择 1、3、6 px 或输入 1–30 px / Choose 1, 3 or 6 px, or enter 1–30 px |
 | 移动和旋转 / Move and rotate | 拖动已有标注可移动。选中后拖动旋转手柄可旋转 / Drag an existing mark to move it. Select it and drag the rotation handle to rotate |
-| 文本 / Text | 单击选区输入文字。`Enter` 换行，`Ctrl + Enter` 确认，`Esc` 取消输入 / Click in the selection to type. Use `Enter` for a new line, `Ctrl + Enter` to confirm and `Esc` to cancel |
+| 文本 / Text | 单击输入，拖边框移动，拖四角改变大小，点框外确认，双击重新编辑。`Enter` 换行，`Ctrl + Enter` 确认，`Esc` 取消编辑 / Click to type, drag the edge to move or a corner to resize, click outside to confirm, and double-click to edit again. Use `Enter` for a new line, `Ctrl + Enter` to confirm or `Esc` to cancel editing |
 | 提取文字 / Extract | 识别选区原图中的文字，在结果窗口检查、编辑或复制 / Recognize text in the original selection, then review, edit or copy it in the result window |
 | `Ctrl + Z` / `Ctrl + C` / `Ctrl + S` | 撤销标注、复制截图、保存 PNG / Undo a mark, copy the screenshot or save a PNG |
 | 录屏 / Record | 选择电脑声音、麦克风、两者或无音频，选定保存路径后开始录制 / Choose system audio, microphone, both or video only, and choose a path to start recording |

@@ -8,27 +8,45 @@ namespace MiniSnip
     {
         private TextBox _textEditor;
         private Font _textEditorFont;
-        private Label _textMoveGrip;
+        private Rectangle _textBounds;
+        private Rectangle _textDragBounds;
         private Point _textDragOrigin;
-        private Point _textDragLocation;
-        private const int TextMoveGripHeight = 18;
+        private Point _textDragCorner;
+        private bool _draggingText;
+        private bool _autoGrowText;
 
-        private bool HasTextEditor
-        {
-            get { return _textEditor != null; }
-        }
+        private bool HasTextEditor { get { return _textEditor != null; } }
 
         private void OpenTextEditor(Point location)
         {
-            if (!_lockedSelection.Contains(location))
+            Font font = AnnotationLayer.CreateTextFont();
+            int width = Math.Min(200, _lockedSelection.Width - 2);
+            int height = Math.Min(font.Height + 16, _lockedSelection.Height - 2);
+            if (width < 16 || height < 16)
             {
+                font.Dispose();
                 return;
             }
+            int x = Math.Min(location.X, _lockedSelection.Right - width - 1);
+            int y = Math.Min(location.Y, _lockedSelection.Bottom - height - 1);
+            BeginTextEditor(new Rectangle(x, y, width, height), "", _annotationToolbar.SelectedColor, font, true);
+        }
 
-            CommitTextEditor();
+        private bool ReopenTextEditor(Point location)
+        {
+            Rectangle bounds;
+            string value;
+            Color color;
+            Font font;
+            if (!_annotations.TryEditText(location, out bounds, out value, out color, out font)) { return false; }
+            BeginTextEditor(bounds, value, color, font, false);
+            return true;
+        }
 
-            Color color = _annotationToolbar.SelectedColor;
-            _textEditorFont = AnnotationLayer.CreateTextFont();
+        private void BeginTextEditor(Rectangle bounds, string value, Color color, Font font, bool autoGrow)
+        {
+            _textEditorFont = font;
+            _autoGrowText = autoGrow;
             _textEditor = new TextBox
             {
                 AccessibleName = UiText.Choose("截图标注文本", "Screenshot annotation text"),
@@ -36,71 +54,104 @@ namespace MiniSnip
                 AcceptsReturn = true,
                 WordWrap = true,
                 AutoSize = false,
-                BorderStyle = BorderStyle.FixedSingle,
-                Font = _textEditorFont,
+                BorderStyle = BorderStyle.None,
+                Font = font,
+                Text = value,
                 ForeColor = color,
                 BackColor = TextEditorBackground(color),
                 Cursor = Cursors.IBeam
             };
-
-            int minWidth = Math.Min(120, _lockedSelection.Width);
-            int lineHeight = _textEditorFont.Height + 6;
-            int x = Math.Min(location.X, _lockedSelection.Right - minWidth);
-            int gripHeight = _lockedSelection.Height >= lineHeight + TextMoveGripHeight ? TextMoveGripHeight : 0;
-            int y = Math.Max(_lockedSelection.Top + gripHeight,
-                Math.Min(location.Y, _lockedSelection.Bottom - Math.Min(lineHeight, _lockedSelection.Height)));
-            int width = Math.Min(320, _lockedSelection.Right - x);
-            int height = Math.Min(lineHeight * 3, _lockedSelection.Bottom - y);
-            _textEditor.Bounds = new Rectangle(x, y, width, height);
-            _textEditor.TextChanged += delegate { GrowTextEditor(height); };
+            LayoutTextEditor(bounds);
+            _textEditor.TextChanged += delegate { GrowTextEditor(_textEditorFont.Height + 16); };
             _textEditor.KeyDown += OnTextEditorKeyDown;
-
             Controls.Add(_textEditor);
             _textEditor.BringToFront();
-            if (gripHeight > 0) { AddTextMoveGrip(); }
             _annotationToolbar.BringToFront();
             _textEditor.Focus();
-            _annotationToolbar.CanFormatText = true;
+            _textEditor.SelectionStart = _textEditor.TextLength;
+            UpdateAnnotationUi();
         }
 
-        private void AddTextMoveGrip()
+        private void LayoutTextEditor(Rectangle bounds)
         {
-            _textMoveGrip = new Label
+            _textBounds = bounds;
+            int inset = AnnotationLayer.TextInset(bounds.Width, bounds.Height);
+            bounds.Inflate(-inset, -inset);
+            _textEditor.Bounds = bounds;
+            Invalidate(_lockedSelection);
+        }
+
+        private void DrawTextEditorFrame(Graphics graphics)
+        {
+            using (var pen = new Pen(Color.FromArgb(17, 114, 165), 1.5f))
             {
-                Text = UiText.Choose("拖动文本框", "Drag text box"),
-                TextAlign = ContentAlignment.MiddleCenter,
-                BackColor = Color.FromArgb(52, 77, 99),
-                ForeColor = Color.White,
-                Cursor = Cursors.SizeAll,
-                Bounds = new Rectangle(_textEditor.Left, _textEditor.Top - TextMoveGripHeight,
-                    _textEditor.Width, TextMoveGripHeight)
-            };
-            _textMoveGrip.MouseDown += delegate(object sender, MouseEventArgs args)
+                graphics.DrawRectangle(pen, _textBounds);
+                foreach (Point corner in AnnotationLayer.TextCorners)
+                {
+                    AnnotationLayer.DrawTextGrip(graphics, pen, AnnotationLayer.TextCorner(_textBounds, corner));
+                }
+            }
+        }
+
+        private Cursor TextEditorCursor(Point point, out Point corner)
+        {
+            foreach (Point candidate in AnnotationLayer.TextCorners)
             {
-                if (args.Button != MouseButtons.Left) { return; }
-                _textDragOrigin = _textMoveGrip.PointToScreen(args.Location);
-                _textDragLocation = _textEditor.Location;
-                _textMoveGrip.Capture = true;
-            };
-            _textMoveGrip.MouseMove += delegate(object sender, MouseEventArgs args)
+                if (AnnotationLayer.IsNearHandle(point, AnnotationLayer.TextCorner(_textBounds, candidate)))
+                {
+                    corner = candidate;
+                    return ResizeCursor(corner);
+                }
+            }
+            corner = Point.Empty;
+            Rectangle border = _textBounds;
+            border.Inflate(3, 3);
+            return border.Contains(point) && !_textEditor.Bounds.Contains(point) ? Cursors.SizeAll : null;
+        }
+
+        private static Cursor ResizeCursor(Point corner)
+        {
+            return corner.X == corner.Y ? Cursors.SizeNWSE : Cursors.SizeNESW;
+        }
+
+        private bool TryBeginTextDrag(Point point)
+        {
+            Cursor cursor = TextEditorCursor(point, out _textDragCorner);
+            if (cursor == null) { return false; }
+            _textDragOrigin = point;
+            _textDragBounds = _textBounds;
+            _draggingText = true;
+            Cursor = cursor;
+            Capture = true;
+            return true;
+        }
+
+        private void DragTextEditor(Point point)
+        {
+            int dx = point.X - _textDragOrigin.X;
+            int dy = point.Y - _textDragOrigin.Y;
+            Rectangle bounds = _textDragBounds;
+            if (_textDragCorner.IsEmpty)
             {
-                if (!_textMoveGrip.Capture || args.Button != MouseButtons.Left) { return; }
-                Point pointer = _textMoveGrip.PointToScreen(args.Location);
-                int x = Math.Max(_lockedSelection.Left, Math.Min(_lockedSelection.Right - _textEditor.Width,
-                    _textDragLocation.X + pointer.X - _textDragOrigin.X));
-                int y = Math.Max(_lockedSelection.Top + TextMoveGripHeight,
-                    Math.Min(_lockedSelection.Bottom - _textEditor.Height, _textDragLocation.Y + pointer.Y - _textDragOrigin.Y));
-                _textEditor.Location = new Point(x, y);
-                _textMoveGrip.Location = new Point(x, y - TextMoveGripHeight);
-            };
-            _textMoveGrip.MouseUp += delegate(object sender, MouseEventArgs args)
+                bounds.X = Math.Max(_lockedSelection.Left, Math.Min(_lockedSelection.Right - bounds.Width - 1, bounds.X + dx));
+                bounds.Y = Math.Max(_lockedSelection.Top, Math.Min(_lockedSelection.Bottom - bounds.Height - 1, bounds.Y + dy));
+            }
+            else
             {
-                if (args.Button != MouseButtons.Left) { return; }
-                _textMoveGrip.Capture = false;
-                _textEditor.Focus();
-            };
-            Controls.Add(_textMoveGrip);
-            _textMoveGrip.BringToFront();
+                int left = bounds.Left;
+                int right = bounds.Right;
+                int top = bounds.Top;
+                int bottom = bounds.Bottom;
+                int minWidth = Math.Min(20, bounds.Width);
+                int minHeight = Math.Min(16, bounds.Height);
+                if (_textDragCorner.X < 0) { left = Math.Min(right - minWidth, Math.Max(_lockedSelection.Left, left + dx)); }
+                else { right = Math.Max(left + minWidth, Math.Min(_lockedSelection.Right - 1, right + dx)); }
+                if (_textDragCorner.Y < 0) { top = Math.Min(bottom - minHeight, Math.Max(_lockedSelection.Top, top + dy)); }
+                else { bottom = Math.Max(top + minHeight, Math.Min(_lockedSelection.Bottom - 1, bottom + dy)); }
+                bounds = Rectangle.FromLTRB(left, top, right, bottom);
+                if (bounds != _textDragBounds) { _autoGrowText = false; }
+            }
+            LayoutTextEditor(bounds);
         }
 
         private static Color TextEditorBackground(Color color)
@@ -174,15 +225,14 @@ namespace MiniSnip
         private void GrowTextEditor(int initialHeight)
         {
             TextBox editor = _textEditor;
-            if (editor == null)
-            {
-                return;
-            }
+            if (editor == null || !_autoGrowText) { return; }
 
             Size measureWithin = new Size(Math.Max(1, editor.ClientSize.Width - 4), int.MaxValue);
             Size textSize = TextRenderer.MeasureText(editor.Text + " ", editor.Font, measureWithin,
                 TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix);
-            editor.Height = Math.Min(_lockedSelection.Bottom - editor.Top, Math.Max(initialHeight, textSize.Height + 6));
+            Rectangle bounds = _textBounds;
+            bounds.Height = Math.Min(_lockedSelection.Bottom - bounds.Top - 1, Math.Max(initialHeight, textSize.Height + 12));
+            LayoutTextEditor(bounds);
         }
 
         private void CommitTextEditor()
@@ -193,12 +243,7 @@ namespace MiniSnip
                 return;
             }
 
-            Rectangle bounds = editor.Bounds;
-            if (bounds.Width > 4 && bounds.Height > 4)
-            {
-                bounds.Inflate(-2, -2);
-            }
-            _annotations.AddText(editor.ForeColor, bounds, editor.Text, _textEditorFont);
+            _annotations.CommitTextEdit(editor.ForeColor, _textBounds, editor.Text, _textEditorFont);
             CancelTextEditor();
             _annotationToolbar.CanUndo = _annotations.CanUndo;
         }
@@ -212,18 +257,17 @@ namespace MiniSnip
             }
 
             _textEditor = null;
-            Rectangle bounds = editor.Bounds;
-            if (_textMoveGrip != null)
+            _annotations.CancelTextEdit();
+            if (_draggingText)
             {
-                bounds = Rectangle.Union(bounds, _textMoveGrip.Bounds);
-                _textMoveGrip.Dispose();
-                _textMoveGrip = null;
+                _draggingText = false;
+                Capture = false;
             }
             editor.Dispose();
             _textEditorFont.Dispose();
             _textEditorFont = null;
             _annotationToolbar.CanFormatText = _annotations.HasSelectedText;
-            Invalidate(bounds);
+            Invalidate(_lockedSelection);
         }
     }
 }

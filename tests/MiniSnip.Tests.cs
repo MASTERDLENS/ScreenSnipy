@@ -27,6 +27,7 @@ namespace MiniSnip.Tests
             Run("All annotation types can be dragged, cancelled and undone", TestMoveAnnotations);
             Run("Rotation, stroke widths, and undo survive export", TestRotateAndWidth);
             Run("Text resize, formatting, and annotation deletion are undoable", TestTextFormattingAndDelete);
+            Run("Reopening text retains its box and supports undo", TestReopenText);
             Run("Lines are grouped and Text is a separate tool", TestMarkupToolbar);
             Run("Extract dispatches independently of the annotation tool", TestExtractButton);
             Run("Recording menu selects the requested audio source", TestRecordingAudioMenu);
@@ -180,6 +181,34 @@ namespace MiniSnip.Tests
                 }
                 AssertTrue(buttonNames.IsSupersetOf(requiredButtons), "A requested toolbar control is missing.");
             }
+        }
+
+        private static void TestReopenText()
+        {
+            var marks = new AnnotationLayer();
+            var bounds = new Rectangle(30, 20, 90, 40);
+            var point = new Point(45, 35);
+            marks.AddText(Color.Red, bounds, "Before");
+            Rectangle actualBounds;
+            string value;
+            Color color;
+            Font font;
+            AssertTrue(marks.TryEditText(point, out actualBounds, out value, out color, out font), "Text should reopen.");
+            AssertEqual(bounds, actualBounds);
+            AssertEqual("Before", value);
+            using (font) { marks.CommitTextEdit(color, actualBounds, "After", font); }
+            AssertTrue(marks.TryEditText(point, out actualBounds, out value, out color, out font), "Edited text should reopen.");
+            using (font)
+            {
+                AssertEqual("After", value);
+                AssertEqual(bounds, actualBounds);
+                AssertEqual(Color.Red, color);
+            }
+            marks.CancelTextEdit();
+            marks.Undo();
+            AssertTrue(marks.TryEditText(point, out actualBounds, out value, out color, out font), "Undo should restore text.");
+            using (font) { AssertEqual("Before", value); }
+            marks.CancelTextEdit();
         }
 
         private static void TestTextFormattingAndDelete()

@@ -22,6 +22,8 @@ namespace MiniSnip
         private readonly Stack<Action> _undo = new Stack<Action>();
         private Mark _movingMark;
         private Mark _selected;
+        private Mark _editingText;
+        private Point _resizeCorner;
         private bool _rotating;
         private bool _resizing;
         private RectangleF _originalBounds;
@@ -154,22 +156,48 @@ namespace MiniSnip
             _undo.Push(delegate { text.Color = previous; });
         }
 
-        private Rectangle ResizeHandle(Rectangle selection)
+        private PointF ResizeHandle(Point corner, Rectangle selection)
         {
-            PointF corner = _selected.ToScreen(new PointF(_selected.Bounds.Right, _selected.Bounds.Bottom));
-            int x = Math.Max(selection.Left + 5, Math.Min(selection.Right - 6, (int)Math.Round(corner.X)));
-            int y = Math.Max(selection.Top + 5, Math.Min(selection.Bottom - 6, (int)Math.Round(corner.Y)));
-            return new Rectangle(x - 5, y - 5, 11, 11);
+            RectangleF bounds = _selected.Bounds;
+            PointF handle = _selected.ToScreen(TextCorner(bounds, corner));
+            return new PointF(Math.Max(selection.Left + 5, Math.Min(selection.Right - 6, handle.X)),
+                Math.Max(selection.Top + 5, Math.Min(selection.Bottom - 6, handle.Y)));
         }
 
-        internal bool CanResizeAt(Point point, Rectangle selection)
+        internal static readonly Point[] TextCorners =
         {
-            return HasSelectedText && selection.Width >= 22 && selection.Height >= 22 && ResizeHandle(selection).Contains(point);
+            new Point(-1, -1), new Point(1, -1), new Point(-1, 1), new Point(1, 1)
+        };
+
+        internal static int TextInset(float width, float height)
+        {
+            return Math.Min(6, Math.Max(0, ((int)Math.Min(width, height) - 1) / 2));
+        }
+
+        internal static PointF TextCorner(RectangleF bounds, Point corner)
+        {
+            return new PointF(corner.X < 0 ? bounds.Left : bounds.Right, corner.Y < 0 ? bounds.Top : bounds.Bottom);
+        }
+
+        internal static bool IsNearHandle(Point point, PointF handle)
+        {
+            return Math.Abs(point.X - handle.X) <= 5 && Math.Abs(point.Y - handle.Y) <= 5;
+        }
+
+        internal Point ResizeCornerAt(Point point, Rectangle selection)
+        {
+            if (!HasSelectedText || selection.Width < 22 || selection.Height < 22) { return Point.Empty; }
+            foreach (Point corner in TextCorners)
+            {
+                if (IsNearHandle(point, ResizeHandle(corner, selection))) { return corner; }
+            }
+            return Point.Empty;
         }
 
         internal bool TryBeginResize(Point point, Rectangle selection)
         {
-            if (!CanResizeAt(point, selection)) { return false; }
+            _resizeCorner = ResizeCornerAt(point, selection);
+            if (_resizeCorner.IsEmpty) { return false; }
             _movingMark = _selected;
             _resizing = true;
             _originalBounds = _selected.Bounds;
@@ -237,11 +265,19 @@ namespace MiniSnip
                 DrawRotationGlyph(graphics, ink, new PointF(handle.X - 8, handle.Y - 8), 0.5f);
                 if (HasSelectedText)
                 {
-                    Rectangle grip = ResizeHandle(selection);
-                    graphics.FillRectangle(Brushes.White, grip);
-                    graphics.DrawRectangle(ink, grip);
+                    foreach (Point corner in TextCorners)
+                    {
+                        DrawTextGrip(graphics, ink, ResizeHandle(corner, selection));
+                    }
                 }
             }
+        }
+
+        internal static void DrawTextGrip(Graphics graphics, Pen pen, PointF point)
+        {
+            var grip = new RectangleF(point.X - 3, point.Y - 3, 6, 6);
+            graphics.FillRectangle(Brushes.White, grip);
+            graphics.DrawRectangle(pen, grip.X, grip.Y, grip.Width, grip.Height);
         }
 
         internal static void DrawRotationGlyph(Graphics graphics, Pen pen, PointF origin, float scale)
@@ -277,10 +313,12 @@ namespace MiniSnip
             {
                 PointF delta = Mark.Rotate(point.X - _grabPoint.X, point.Y - _grabPoint.Y, -_originalAngle);
                 RectangleF bounds = _originalBounds;
-                bounds.Width = Math.Max(Math.Min(12, bounds.Width), bounds.Width + delta.X);
-                bounds.Height = Math.Max(Math.Min(12, bounds.Height), bounds.Height + delta.Y);
-                float dx = (bounds.Width - _originalBounds.Width) / 2;
-                float dy = (bounds.Height - _originalBounds.Height) / 2;
+                bounds.Width = Math.Max(Math.Min(12, bounds.Width), bounds.Width + _resizeCorner.X * delta.X);
+                bounds.Height = Math.Max(Math.Min(12, bounds.Height), bounds.Height + _resizeCorner.Y * delta.Y);
+                float dx = _resizeCorner.X * (bounds.Width - _originalBounds.Width) / 2;
+                float dy = _resizeCorner.Y * (bounds.Height - _originalBounds.Height) / 2;
+                if (_resizeCorner.X < 0) { bounds.X = _originalBounds.Right - bounds.Width; }
+                if (_resizeCorner.Y < 0) { bounds.Y = _originalBounds.Bottom - bounds.Height; }
                 PointF shift = Mark.Rotate(dx, dy, _originalAngle);
                 _movingMark.Bounds = bounds;
                 _movingMark.Offset = new Point(_originalOffset.X + (int)Math.Round(shift.X - dx),
@@ -384,6 +422,63 @@ namespace MiniSnip
             }
         }
 
+        internal bool TryEditText(Point point, out Rectangle bounds, out string value, out Color color, out Font font)
+        {
+            Mark mark = HitTest(point);
+            if (mark == null || mark.Text == null)
+            {
+                bounds = Rectangle.Empty;
+                value = null;
+                color = Color.Empty;
+                font = null;
+                return false;
+            }
+            _editingText = _selected = mark;
+            bounds = Rectangle.Round(mark.Bounds);
+            bounds.Offset(mark.Offset);
+            value = mark.Text.Value;
+            color = mark.Text.Color;
+            font = mark.Text.CreateFont();
+            return true;
+        }
+
+        internal void CancelTextEdit()
+        {
+            _editingText = null;
+        }
+
+        internal void CommitTextEdit(Color color, Rectangle bounds, string value, Font font)
+        {
+            Mark mark = _editingText;
+            _editingText = null;
+            if (mark == null)
+            {
+                AddText(color, bounds, value, font);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                DeleteSelected();
+                return;
+            }
+            RectangleF oldBounds = mark.Bounds;
+            Rectangle oldEditorBounds = Rectangle.Round(oldBounds);
+            Point oldOffset = mark.Offset;
+            oldEditorBounds.Offset(oldOffset);
+            TextMark oldText = mark.Text;
+            if (bounds == oldEditorBounds && oldText.Value == value && oldText.Color == color &&
+                oldText.Family == font.Name && oldText.Size == font.SizeInPoints && oldText.Style == font.Style)
+            {
+                return;
+            }
+            var text = new TextMark { Color = color, Value = value };
+            text.SetFont(font);
+            mark.Text = text;
+            mark.Bounds = bounds;
+            mark.Offset = Point.Empty;
+            _undo.Push(delegate { mark.Text = oldText; mark.Bounds = oldBounds; mark.Offset = oldOffset; });
+        }
+
         internal void AddText(Color color, Rectangle bounds, string text, Font font = null)
         {
             if (string.IsNullOrWhiteSpace(text) || bounds.Width <= 0 || bounds.Height <= 0)
@@ -438,7 +533,7 @@ namespace MiniSnip
             {
                 foreach (Mark mark in _marks)
                 {
-                    mark.Draw(graphics);
+                    if (mark != _editingText) { mark.Draw(graphics); }
                 }
 
                 if (_activeStroke != null)
@@ -482,7 +577,7 @@ namespace MiniSnip
         {
             private readonly Action<Graphics> _draw;
             internal RectangleF Bounds { get; set; }
-            internal TextMark Text { get; private set; }
+            internal TextMark Text { get; set; }
             internal Point Offset { get; set; }
             internal float Angle { get; set; }
             internal Stroke Stroke { get; private set; }
@@ -557,7 +652,10 @@ namespace MiniSnip
                 using (Font font = Text.CreateFont())
                 using (var brush = new SolidBrush(Text.Color))
                 {
-                    graphics.DrawString(Text.Value, font, brush, Bounds);
+                    RectangleF content = Bounds;
+                    int inset = TextInset(content.Width, content.Height);
+                    content.Inflate(-inset, -inset);
+                    graphics.DrawString(Text.Value, font, brush, content);
                 }
             }
 
