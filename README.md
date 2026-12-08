@@ -4,6 +4,12 @@
 
 **The lightest all-in-one screenshot tool.**
 
+[![下载简体中文版](https://img.shields.io/badge/Download-简体中文版-1769d2?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0/SCREENSNIPY-v1.0-windows-x64-zh.zip) [![Download English](https://img.shields.io/badge/Download-English-253851?style=for-the-badge)](https://github.com/MASTERDLENS/MiniSnipy/releases/download/screensnipy-v1.0/SCREENSNIPY-v1.0-windows-x64-en.zip)
+
+![15 秒演示：框选报错区域、画箭头并提取文字](docs/assets/screensnipy-demo.gif)
+
+*15 秒演示。报错页面为示例，提取文字卡片展示实际 OCR 结果。*
+
 SCREENSNIPY 是一款 Windows 截图标注和有声录屏工具。按 `Alt + W` 框选，从同一个工具栏标注并保存截图，或选择音源录制 MP4。
 
 SCREENSNIPY is a Windows tool for screenshot annotation and screen recording with audio. Press `Alt + W` to select an area, then annotate and save a screenshot or choose an audio source and record an MP4.
