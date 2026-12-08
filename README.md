@@ -1,5 +1,9 @@
 # SCREENSNIPY
 
+**最轻量化的集成式截图工具。**
+
+**The lightest all-in-one screenshot tool.**
+
 SCREENSNIPY 是一款 Windows 截图标注和有声录屏工具。按 `Alt + W` 框选，从同一个工具栏标注并保存截图，或选择音源录制 MP4。
 
 SCREENSNIPY is a Windows tool for screenshot annotation and screen recording with audio. Press `Alt + W` to select an area, then annotate and save a screenshot or choose an audio source and record an MP4.
