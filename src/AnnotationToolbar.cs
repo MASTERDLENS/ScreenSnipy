@@ -14,10 +14,12 @@ namespace MiniSnip
         private static readonly Color Red = Color.FromArgb(232, 43, 57);
 
         private readonly ToolStripButton[] _toolButtons;
+        private readonly ToolStripDropDownButton _lineMenu;
         private readonly ToolStripButton[] _colorButtons;
         private readonly ToolStripButton _undoButton;
         private readonly Bitmap[] _icons;
 
+        internal event EventHandler ToolChanged;
         internal event EventHandler UndoRequested;
         internal event EventHandler SaveRequested;
         internal event EventHandler CopyRequested;
@@ -51,9 +53,10 @@ namespace MiniSnip
             {
                 CreateButton(UiText.Choose("矩形", "Rectangle"), UiText.Choose("绘制矩形", "Draw a rectangle")),
                 CreateButton(UiText.Choose("椭圆", "Ellipse"), UiText.Choose("绘制圆形或椭圆", "Draw a circle or ellipse")),
-                CreateButton(UiText.Choose("画笔", "Pen"), UiText.Choose("用鼠标自由标记", "Draw freehand"))
+                CreateButton(UiText.Choose("画笔", "Pen"), UiText.Choose("用鼠标自由标记", "Draw freehand")),
+                CreateButton(UiText.Choose("文本", "Text"), UiText.Choose("单击选区添加文本", "Click in the selection to add text"))
             };
-            AnnotationTool[] tools = { AnnotationTool.Rectangle, AnnotationTool.Ellipse, AnnotationTool.Pen };
+            AnnotationTool[] tools = { AnnotationTool.Rectangle, AnnotationTool.Ellipse, AnnotationTool.Pen, AnnotationTool.Text };
             for (int i = 0; i < _toolButtons.Length; i++)
             {
                 ToolStripButton button = _toolButtons[i];
@@ -61,6 +64,18 @@ namespace MiniSnip
                 button.Click += delegate { SelectTool(button, tool); };
                 Items.Add(button);
             }
+            string lineLabel = UiText.Choose("线条", "Lines");
+            _lineMenu = new ToolStripDropDownButton(lineLabel)
+            {
+                AccessibleName = lineLabel,
+                ForeColor = Foreground,
+                AutoToolTip = false,
+                ToolTipText = UiText.Choose("选择箭头、直线或曲线", "Choose an arrow, straight line or curve")
+            };
+            _lineMenu.DropDownItems.Add(LineChoice(UiText.Choose("箭头", "Arrow"), AnnotationTool.Arrow));
+            _lineMenu.DropDownItems.Add(LineChoice(UiText.Choose("直线", "Straight line"), AnnotationTool.Line));
+            _lineMenu.DropDownItems.Add(LineChoice(UiText.Choose("曲线", "Curve"), AnnotationTool.Curve));
+            Items.Insert(_toolButtons.Length - 1, _lineMenu);
             SelectTool(_toolButtons[0], AnnotationTool.Rectangle);
             Items.Add(new ToolStripSeparator());
 
@@ -141,6 +156,13 @@ namespace MiniSnip
             }
         }
 
+        private ToolStripMenuItem LineChoice(string label, AnnotationTool tool)
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem(label) { Tag = tool };
+            item.Click += delegate { SelectTool(null, tool); };
+            return item;
+        }
+
         private ToolStripMenuItem RecordingChoice(string label, RecordingAudio audio)
         {
             ToolStripMenuItem item = new ToolStripMenuItem(label);
@@ -173,6 +195,12 @@ namespace MiniSnip
         {
             SelectedTool = tool;
             SetChecked(_toolButtons, selected);
+            _lineMenu.BackColor = selected == null ? Highlight : Background;
+            foreach (ToolStripMenuItem item in _lineMenu.DropDownItems)
+            {
+                item.Checked = (AnnotationTool)item.Tag == tool;
+            }
+            Raise(ToolChanged);
         }
 
         private void SelectColor(ToolStripButton selected, Color color)

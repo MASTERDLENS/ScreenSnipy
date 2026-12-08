@@ -23,6 +23,8 @@ namespace MiniSnip.Tests
             Run("Overlay constructs on current desktop", TestOverlayConstruction);
             Run("Completing a selection keeps the annotation toolbar open", TestSelectionOpensEditor);
             Run("PNG includes annotations inside the crop", TestAnnotationExport);
+            Run("Lines and text are exported and undone in order", TestLineAndTextExport);
+            Run("Lines are grouped and Text is a separate tool", TestMarkupToolbar);
             Run("Recording menu selects the requested audio source", TestRecordingAudioMenu);
 
             if (_failures != 0)
@@ -162,9 +164,9 @@ namespace MiniSnip.Tests
                 AssertEqual(AnnotationTool.Rectangle, toolbar.SelectedTool);
 
 #if MINISNIPY_ENGLISH
-                string[] requiredButtons = { "Rectangle", "Ellipse", "Pen", "Black", "Red", "Green", "Blue", "Yellow", "Undo", "Copy", "Save", "Record", "Cancel" };
+                string[] requiredButtons = { "Rectangle", "Ellipse", "Pen", "Lines", "Text", "Black", "Red", "Green", "Blue", "Yellow", "Undo", "Copy", "Save", "Record", "Cancel" };
 #else
-                string[] requiredButtons = { "矩形", "椭圆", "画笔", "黑色", "红色", "绿色", "蓝色", "黄色", "撤销", "复制", "保存", "录屏", "取消" };
+                string[] requiredButtons = { "矩形", "椭圆", "画笔", "线条", "文本", "黑色", "红色", "绿色", "蓝色", "黄色", "撤销", "复制", "保存", "录屏", "取消" };
 #endif
                 HashSet<string> buttonNames = new HashSet<string>();
                 foreach (ToolStripItem item in toolbar.Items)
@@ -175,19 +177,109 @@ namespace MiniSnip.Tests
             }
         }
 
+        private static void TestLineAndTextExport()
+        {
+            Rectangle selection = new Rectangle(15, 12, 135, 116);
+            using (Bitmap screen = new Bitmap(170, 150, PixelFormat.Format24bppRgb))
+            {
+                using (Graphics graphics = Graphics.FromImage(screen))
+                {
+                    graphics.Clear(Color.White);
+                }
+
+                AnnotationLayer annotations = new AnnotationLayer();
+                annotations.Begin(AnnotationTool.Line, Color.Red, new Point(30, 26));
+                annotations.End(new Point(95, 26));
+                annotations.Begin(AnnotationTool.Arrow, Color.Blue, new Point(32, 47));
+                annotations.End(new Point(110, 47));
+
+                Point bend = new Point(75, 63);
+                annotations.Begin(AnnotationTool.Curve, Color.Green, new Point(25, 84));
+                annotations.End(new Point(125, 84));
+                AssertTrue(annotations.HasPendingCurve, "A curve should await its bend after the first drag.");
+                annotations.SetCurveBend(bend);
+                annotations.CommitCurve(bend);
+                AssertTrue(!annotations.HasPendingCurve, "A confirmed bend should complete the curve.");
+                annotations.AddText(Color.Black, new Rectangle(32, 93, 107, 30), "文字 Test");
+
+                Rectangle arrowWing = new Rectangle(77, 29, 18, 5);
+                Rectangle textArea = new Rectangle(17, 81, 107, 30);
+                using (Bitmap crop = CaptureOverlayForm.RenderScreenshot(screen, selection, annotations))
+                using (MemoryStream file = new MemoryStream())
+                {
+                    crop.Save(file, ImageFormat.Png);
+                    file.Position = 0;
+                    using (Bitmap saved = new Bitmap(file))
+                    {
+                        AssertEqual(Color.Red.ToArgb(), saved.GetPixel(42, 14).ToArgb());
+                        AssertTrue(HasInkIn(saved, arrowWing), "The arrowhead should extend beyond the shaft.");
+                        AssertEqual(Color.Green.ToArgb(), saved.GetPixel(bend.X - selection.X, bend.Y - selection.Y).ToArgb());
+                        AssertTrue(HasInkIn(saved, textArea), "Text should render within the exported crop.");
+                    }
+                }
+                annotations.Undo();
+                using (Bitmap crop = CaptureOverlayForm.RenderScreenshot(screen, selection, annotations))
+                {
+                    AssertTrue(!HasInkIn(crop, textArea), "Undo should remove only the latest text annotation.");
+                    AssertEqual(Color.Green.ToArgb(), crop.GetPixel(bend.X - selection.X, bend.Y - selection.Y).ToArgb());
+                }
+            }
+        }
+
+        private static bool HasInkIn(Bitmap bitmap, Rectangle area)
+        {
+            for (int y = area.Top; y < area.Bottom; y++)
+            {
+                for (int x = area.Left; x < area.Right; x++)
+                {
+                    if (bitmap.GetPixel(x, y).ToArgb() != Color.White.ToArgb())
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static void TestMarkupToolbar()
+        {
+            using (AnnotationToolbar toolbar = new AnnotationToolbar())
+            {
+                ToolStripDropDownButton lines = FindToolbarItem(toolbar, UiText.Choose("线条", "Lines")) as ToolStripDropDownButton;
+                ToolStripButton text = FindToolbarItem(toolbar, UiText.Choose("文本", "Text")) as ToolStripButton;
+                AssertTrue(lines != null, "The toolbar should group lines in a single menu.");
+                AssertTrue(text != null, "The toolbar should have a separate Text button.");
+                AnnotationTool[] tools = { AnnotationTool.Arrow, AnnotationTool.Line, AnnotationTool.Curve };
+                AssertEqual(tools.Length, lines.DropDownItems.Count);
+                for (int i = 0; i < tools.Length; i++)
+                {
+                    lines.DropDownItems[i].PerformClick();
+                    AssertEqual(tools[i], toolbar.SelectedTool);
+                    AssertTrue(((ToolStripMenuItem)lines.DropDownItems[i]).Checked, "The current line tool should be checked.");
+                }
+                text.PerformClick();
+                AssertTrue(text.Checked, "The Text button should indicate when it is active.");
+                AssertEqual(AnnotationTool.Text, toolbar.SelectedTool);
+            }
+        }
+
+        private static ToolStripItem FindToolbarItem(AnnotationToolbar toolbar, string label)
+        {
+            foreach (ToolStripItem item in toolbar.Items)
+            {
+                if (item.AccessibleName == label)
+                {
+                    return item;
+                }
+            }
+            return null;
+        }
+
         private static void TestRecordingAudioMenu()
         {
             using (AnnotationToolbar toolbar = new AnnotationToolbar())
             {
-                ToolStripDropDownButton record = null;
-                foreach (ToolStripItem item in toolbar.Items)
-                {
-                    if (item is ToolStripDropDownButton)
-                    {
-                        record = (ToolStripDropDownButton)item;
-                        break;
-                    }
-                }
+                ToolStripDropDownButton record = FindToolbarItem(toolbar, UiText.Choose("录屏", "Record")) as ToolStripDropDownButton;
 
                 AssertTrue(record != null, "The toolbar should offer recording.");
                 RecordingAudio[] expected = { RecordingAudio.System, RecordingAudio.Microphone, RecordingAudio.SystemAndMicrophone, RecordingAudio.None };

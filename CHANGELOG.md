@@ -5,6 +5,11 @@ Notable SCREENSNIPY changes and the MiniSnipy and MiniSnip release history are d
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## 2.0.2
+
+- Add a Lines menu with arrows, straight lines and curves for screenshot annotations.
+- Add a separate Text tool for multiline annotations, with undo, copy and PNG export.
+
 ## 2.0.1
 
 - Save recordings even when the selected audio source stays silent, and add a video-only audio option.

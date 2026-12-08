@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -8,27 +9,43 @@ namespace MiniSnip
     {
         Rectangle,
         Ellipse,
-        Pen
+        Pen,
+        Arrow,
+        Line,
+        Curve,
+        Text
     }
 
     internal sealed class AnnotationLayer
     {
-        private readonly List<Stroke> _strokes = new List<Stroke>();
+        private readonly List<Action<Graphics>> _marks = new List<Action<Graphics>>();
         private Stroke _activeStroke;
+        private Stroke _pendingCurve;
 
         internal bool IsDrawing
         {
             get { return _activeStroke != null; }
         }
 
+        internal bool HasPendingCurve
+        {
+            get { return _pendingCurve != null; }
+        }
+
         internal bool CanUndo
         {
-            get { return _strokes.Count > 0; }
+            get { return _marks.Count > 0; }
+        }
+
+        internal static Font CreateTextFont()
+        {
+            return new Font(SystemFonts.MessageBoxFont.FontFamily, 19f, FontStyle.Regular, GraphicsUnit.Pixel);
         }
 
         internal void Begin(AnnotationTool tool, Color color, Point start)
         {
-            _activeStroke = new Stroke(tool, color, start);
+            _pendingCurve = null;
+            _activeStroke = tool == AnnotationTool.Text ? null : new Stroke(tool, color, start);
         }
 
         internal void Extend(Point current)
@@ -49,28 +66,71 @@ namespace MiniSnip
             _activeStroke.Extend(point);
             if (_activeStroke.HasInk)
             {
-                _strokes.Add(_activeStroke);
+                if (_activeStroke.Tool == AnnotationTool.Curve)
+                {
+                    _pendingCurve = _activeStroke;
+                }
+                else
+                {
+                    _marks.Add(_activeStroke.Draw);
+                }
             }
 
             _activeStroke = null;
         }
 
+        internal void SetCurveBend(Point point)
+        {
+            if (_pendingCurve != null)
+            {
+                _pendingCurve.Bend = point;
+            }
+        }
+
+        internal void CommitCurve(Point point)
+        {
+            if (_pendingCurve != null)
+            {
+                _pendingCurve.Bend = point;
+                _marks.Add(_pendingCurve.Draw);
+                _pendingCurve = null;
+            }
+        }
+
+        internal void AddText(Color color, Rectangle bounds, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text) || bounds.Width <= 0 || bounds.Height <= 0)
+            {
+                return;
+            }
+
+            _marks.Add(delegate(Graphics graphics)
+            {
+                using (Font font = CreateTextFont())
+                using (SolidBrush brush = new SolidBrush(color))
+                {
+                    graphics.DrawString(text, font, brush, bounds);
+                }
+            });
+        }
+
         internal void Cancel()
         {
             _activeStroke = null;
+            _pendingCurve = null;
         }
 
         internal void Undo()
         {
             if (CanUndo)
             {
-                _strokes.RemoveAt(_strokes.Count - 1);
+                _marks.RemoveAt(_marks.Count - 1);
             }
         }
 
         internal void Draw(Graphics graphics)
         {
-            if (!CanUndo && !IsDrawing)
+            if (!CanUndo && !IsDrawing && !HasPendingCurve)
             {
                 return;
             }
@@ -79,14 +139,19 @@ namespace MiniSnip
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             try
             {
-                foreach (Stroke stroke in _strokes)
+                foreach (Action<Graphics> draw in _marks)
                 {
-                    stroke.Draw(graphics);
+                    draw(graphics);
                 }
 
-                if (IsDrawing)
+                if (_activeStroke != null)
                 {
                     _activeStroke.Draw(graphics);
+                }
+
+                if (_pendingCurve != null)
+                {
+                    _pendingCurve.Draw(graphics);
                 }
             }
             finally
@@ -98,7 +163,6 @@ namespace MiniSnip
         private sealed class Stroke
         {
             private const float StrokeWidth = 3f;
-            private readonly AnnotationTool _tool;
             private readonly Color _color;
             private readonly Point _start;
             private readonly List<Point> _penPoints;
@@ -106,7 +170,7 @@ namespace MiniSnip
 
             internal Stroke(AnnotationTool tool, Color color, Point start)
             {
-                _tool = tool;
+                Tool = tool;
                 _color = color;
                 _start = start;
                 _current = start;
@@ -116,9 +180,20 @@ namespace MiniSnip
                 }
             }
 
+            internal AnnotationTool Tool { get; private set; }
+            internal Point? Bend { get; set; }
+
             internal bool HasInk
             {
-                get { return _penPoints != null || (_start.X != _current.X && _start.Y != _current.Y); }
+                get
+                {
+                    if (Tool == AnnotationTool.Rectangle || Tool == AnnotationTool.Ellipse)
+                    {
+                        return _start.X != _current.X && _start.Y != _current.Y;
+                    }
+
+                    return _penPoints != null || _start != _current;
+                }
             }
 
             internal void Extend(Point point)
@@ -154,26 +229,53 @@ namespace MiniSnip
 
                 using (Pen pen = new Pen(_color, StrokeWidth))
                 {
-                    if (_penPoints != null)
+                    switch (Tool)
                     {
-                        pen.StartCap = LineCap.Round;
-                        pen.EndCap = LineCap.Round;
-                        pen.LineJoin = LineJoin.Round;
-                        graphics.DrawLines(pen, _penPoints.ToArray());
-                    }
-                    else
-                    {
-                        Rectangle bounds = SelectionGeometry.Normalize(_start, _current);
-                        if (_tool == AnnotationTool.Rectangle)
-                        {
-                            graphics.DrawRectangle(pen, bounds);
-                        }
-                        else
-                        {
-                            graphics.DrawEllipse(pen, bounds);
-                        }
+                        case AnnotationTool.Pen:
+                            pen.StartCap = LineCap.Round;
+                            pen.EndCap = LineCap.Round;
+                            pen.LineJoin = LineJoin.Round;
+                            graphics.DrawLines(pen, _penPoints.ToArray());
+                            break;
+                        case AnnotationTool.Rectangle:
+                            graphics.DrawRectangle(pen, SelectionGeometry.Normalize(_start, _current));
+                            break;
+                        case AnnotationTool.Ellipse:
+                            graphics.DrawEllipse(pen, SelectionGeometry.Normalize(_start, _current));
+                            break;
+                        case AnnotationTool.Arrow:
+                            using (AdjustableArrowCap arrow = new AdjustableArrowCap(4f, 5f))
+                            {
+                                pen.CustomEndCap = arrow;
+                                graphics.DrawLine(pen, _start, _current);
+                            }
+                            break;
+                        case AnnotationTool.Line:
+                            graphics.DrawLine(pen, _start, _current);
+                            break;
+                        case AnnotationTool.Curve:
+                            DrawCurve(graphics, pen);
+                            break;
                     }
                 }
+            }
+
+            private void DrawCurve(Graphics graphics, Pen pen)
+            {
+                if (!Bend.HasValue)
+                {
+                    graphics.DrawLine(pen, _start, _current);
+                    return;
+                }
+
+                // Offset both Bezier control points so that the curve passes through the chosen bend.
+                float dx = _current.X - _start.X;
+                float dy = _current.Y - _start.Y;
+                float offsetX = (Bend.Value.X - (_start.X + dx / 2f)) * (4f / 3f);
+                float offsetY = (Bend.Value.Y - (_start.Y + dy / 2f)) * (4f / 3f);
+                PointF first = new PointF(_start.X + dx / 3f + offsetX, _start.Y + dy / 3f + offsetY);
+                PointF second = new PointF(_current.X - dx / 3f + offsetX, _current.Y - dy / 3f + offsetY);
+                graphics.DrawBezier(pen, _start, first, second, _current);
             }
         }
     }

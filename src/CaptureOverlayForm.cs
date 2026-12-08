@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 namespace MiniSnip
 {
-    internal sealed class CaptureOverlayForm : Form
+    internal sealed partial class CaptureOverlayForm : Form
     {
         private const int DragThreshold = 4;
         private static readonly string ToolbarHint = UiText.Choose("拖动框选区域，或单击选中窗口", "Drag to select or click a window");
@@ -51,6 +51,8 @@ namespace MiniSnip
         private Rectangle _cachedSelectionLabelBounds;
         private bool _hasCachedSelectionLabel;
         private Rectangle _lockedSelection;
+        private Rectangle _annotationHintBounds;
+        private string _annotationHint;
 
         internal event Action<Rectangle, string, RecordingAudio> RecordingRequested;
         private readonly AnnotationLayer _annotations = new AnnotationLayer();
@@ -186,6 +188,10 @@ namespace MiniSnip
             {
                 DrawHint(graphics);
             }
+            if (_annotationHint != null && Intersects(paintScans, _annotationHintBounds))
+            {
+                DrawPill(graphics, _annotationHintBounds, _annotationHint, _selectionLabelBrush);
+            }
         }
 
         protected override void OnMouseDown(MouseEventArgs eventArgs)
@@ -198,7 +204,21 @@ namespace MiniSnip
 
             if (!_lockedSelection.IsEmpty)
             {
-                if (_lockedSelection.Contains(eventArgs.Location))
+                CommitTextEditor();
+                if (!_lockedSelection.Contains(eventArgs.Location))
+                {
+                    return;
+                }
+                if (_annotations.HasPendingCurve)
+                {
+                    _annotations.CommitCurve(eventArgs.Location);
+                    UpdateAnnotationUi();
+                }
+                else if (_annotationToolbar.SelectedTool == AnnotationTool.Text)
+                {
+                    OpenTextEditor(eventArgs.Location);
+                }
+                else
                 {
                     _annotations.Begin(_annotationToolbar.SelectedTool, _annotationToolbar.SelectedColor, eventArgs.Location);
                     Capture = true;
@@ -223,6 +243,11 @@ namespace MiniSnip
                 if (_annotations.IsDrawing)
                 {
                     _annotations.Extend(ClampToSelection(eventArgs.Location));
+                    Invalidate(_lockedSelection);
+                }
+                else if (_annotations.HasPendingCurve)
+                {
+                    _annotations.SetCurveBend(ClampToSelection(eventArgs.Location));
                     Invalidate(_lockedSelection);
                 }
                 return;
@@ -280,8 +305,7 @@ namespace MiniSnip
                 {
                     _annotations.End(ClampToSelection(eventArgs.Location));
                     Capture = false;
-                    _annotationToolbar.CanUndo = _annotations.CanUndo;
-                    Invalidate(_lockedSelection);
+                    UpdateAnnotationUi();
                 }
                 return;
             }
@@ -325,12 +349,26 @@ namespace MiniSnip
             if (!Capture && _annotations.IsDrawing)
             {
                 _annotations.Cancel();
-                Invalidate(_lockedSelection);
+                UpdateAnnotationUi();
             }
         }
 
         protected override bool ProcessCmdKey(ref Message message, Keys keyData)
         {
+            if (HasTextEditor && keyData != (Keys.Control | Keys.S))
+            {
+                if (keyData == (Keys.Control | Keys.Enter))
+                {
+                    CommitTextEditor();
+                    return true;
+                }
+                if (keyData == Keys.Escape)
+                {
+                    CancelTextEditor();
+                    return true;
+                }
+                return base.ProcessCmdKey(ref message, keyData);
+            }
             if (!_lockedSelection.IsEmpty)
             {
                 switch (keyData)
@@ -346,7 +384,7 @@ namespace MiniSnip
                         UndoAnnotation();
                         return true;
                     case Keys.Escape:
-                        Close();
+                        CancelCurrentEdit();
                         return true;
                 }
             }
@@ -358,7 +396,8 @@ namespace MiniSnip
             base.OnKeyDown(eventArgs);
             if (eventArgs.KeyCode == Keys.Escape)
             {
-                Close();
+                CancelCurrentEdit();
+                eventArgs.SuppressKeyPress = true;
                 return;
             }
 
@@ -381,6 +420,7 @@ namespace MiniSnip
         {
             if (disposing)
             {
+                CancelTextEditor();
                 _screenBitmap.Dispose();
                 _titleFont.Dispose();
                 _hintFont.Dispose();
@@ -436,6 +476,13 @@ namespace MiniSnip
             }
             _annotationToolbar = new AnnotationToolbar();
             _annotationToolbar.CanUndo = false;
+            _annotationToolbar.ToolChanged += delegate
+            {
+                CommitTextEditor();
+                _annotations.Cancel();
+                Cursor = _annotationToolbar.SelectedTool == AnnotationTool.Text ? Cursors.IBeam : Cursors.Cross;
+                UpdateAnnotationUi();
+            };
             _annotationToolbar.UndoRequested += delegate { UndoAnnotation(); };
             _annotationToolbar.SaveRequested += delegate { SaveScreenshot(); };
             _annotationToolbar.CopyRequested += delegate { CopyScreenshot(); };
@@ -447,6 +494,12 @@ namespace MiniSnip
             Rectangle onMonitor = Rectangle.Intersect(monitor, _lockedSelection);
             const int gap = 8;
             Size toolbarSize = _annotationToolbar.GetPreferredSize(Size.Empty);
+            if (toolbarSize.Width > monitor.Width)
+            {
+                _annotationToolbar.AutoSize = false;
+                _annotationToolbar.CanOverflow = true;
+                toolbarSize.Width = monitor.Width;
+            }
             _annotationToolbar.Size = toolbarSize;
             int left = Math.Max(monitor.Left, Math.Min(monitor.Right - toolbarSize.Width, onMonitor.Right - toolbarSize.Width));
             int top = onMonitor.Bottom + gap;
@@ -469,9 +522,76 @@ namespace MiniSnip
 
         private void UndoAnnotation()
         {
-            _annotations.Undo();
-            _annotationToolbar.CanUndo = _annotations.CanUndo;
+            bool preview = _annotations.IsDrawing || _annotations.HasPendingCurve;
+            CommitTextEditor();
+            if (preview)
+            {
+                _annotations.Cancel();
+            }
+            else
+            {
+                _annotations.Undo();
+            }
+            UpdateAnnotationUi();
+        }
+
+        private void CancelCurrentEdit()
+        {
+            if (HasTextEditor)
+            {
+                CancelTextEditor();
+            }
+            else if (_annotations.IsDrawing || _annotations.HasPendingCurve)
+            {
+                _annotations.Cancel();
+                Capture = false;
+                UpdateAnnotationUi();
+            }
+            else
+            {
+                Close();
+            }
+        }
+
+        private void UpdateAnnotationUi()
+        {
+            _annotationToolbar.CanUndo = _annotations.CanUndo || _annotations.HasPendingCurve;
             Invalidate(_lockedSelection);
+
+            string hint = null;
+            if (_annotationToolbar.SelectedTool == AnnotationTool.Curve)
+            {
+                hint = _annotations.HasPendingCurve
+                    ? UiText.Choose("移动鼠标调整弧度，单击确认", "Move to bend the curve, then click to confirm")
+                    : UiText.Choose("拖动确定曲线的两个端点", "Drag to place the curve endpoints");
+            }
+            else if (_annotationToolbar.SelectedTool == AnnotationTool.Text)
+            {
+                hint = UiText.Choose("单击输入文本，Ctrl+Enter 确认", "Click to add text, then press Ctrl+Enter");
+            }
+
+            if (hint != _annotationHint)
+            {
+                InvalidateClientRectangle(_annotationHintBounds);
+                _annotationHint = hint;
+                if (hint == null)
+                {
+                    _annotationHintBounds = Rectangle.Empty;
+                    return;
+                }
+
+                Rectangle monitor = ScreenToClient(Screen.FromPoint(ClientToScreen(_annotationToolbar.Location)).Bounds);
+                const int height = 25;
+                int width = Math.Min(MeasureLabelWidth(hint) + 18, monitor.Width);
+                int left = Math.Max(monitor.Left, Math.Min(_lockedSelection.Left, monitor.Right - width));
+                int top = _lockedSelection.Top - height - 6;
+                if (top < monitor.Top || _annotationToolbar.Bounds.IntersectsWith(new Rectangle(left, top, width, height)))
+                {
+                    top = Math.Min(_lockedSelection.Top + 6, monitor.Bottom - height);
+                }
+                _annotationHintBounds = new Rectangle(left, top, width, height);
+                InvalidateClientRectangle(_annotationHintBounds);
+            }
         }
 
         internal static Bitmap RenderScreenshot(Bitmap screen, Rectangle selection, AnnotationLayer annotations)
@@ -495,7 +615,9 @@ namespace MiniSnip
 
         private void CopyScreenshot()
         {
+            CommitTextEditor();
             _annotations.Cancel();
+            UpdateAnnotationUi();
             try
             {
                 using (Bitmap image = RenderScreenshot(_screenBitmap, _lockedSelection, _annotations))
@@ -513,8 +635,9 @@ namespace MiniSnip
 
         private void SaveScreenshot()
         {
+            CommitTextEditor();
             _annotations.Cancel();
-            Invalidate(_lockedSelection);
+            UpdateAnnotationUi();
             using (SaveFileDialog dialog = new SaveFileDialog())
             {
                 dialog.Title = UiText.Choose("保存截图", "Save screenshot");

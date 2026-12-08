@@ -20,6 +20,8 @@ Both editions use `Alt + W`. To switch editions, first select **Exit** in the tr
 | `Alt + W` 或双击托盘图标 / Double-click the tray icon | 打开框选 / Open the capture overlay |
 | 拖动、按住 `Shift` 拖动或单击高亮窗口 / Drag, Shift-drag or click a highlighted window | 选择区域、正方形或窗口 / Select an area, square or window |
 | 矩形、椭圆、画笔 / Rectangle, Ellipse, Pen | 标注截图 / Annotate the screenshot |
+| 线条 / Lines | 选择箭头、直线或曲线。画曲线时，拖出两端后移动鼠标，单击确定弯曲位置 / Choose Arrow, Straight line or Curve. For a curve, drag between its ends, move to bend it, then click to confirm |
+| 文本 / Text | 单击选区输入文字。`Enter` 换行，`Ctrl + Enter` 确认，`Esc` 取消输入 / Click in the selection to type. Use `Enter` for a new line, `Ctrl + Enter` to confirm and `Esc` to cancel |
 | `Ctrl + Z` / `Ctrl + C` / `Ctrl + S` | 撤销标注、复制截图、保存 PNG / Undo a mark, copy the screenshot or save a PNG |
 | 录屏 / Record | 选择电脑声音、麦克风、两者或无音频，选定保存路径后开始录制 / Choose system audio, microphone, both or video only, and choose a path to start recording |
 | 停止并保存 / Stop and save | 结束录制并保存 MP4 / Finish and save an MP4 |
